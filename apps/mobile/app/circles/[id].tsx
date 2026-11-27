@@ -86,6 +86,11 @@ function SwipeableMessage({ m, colors, onReply, onLongPress }: any) {
 
     var isMine = m.isMine;
 
+    // 👇 ADDED: Logic to detect voice, image, and doc URLs
+    var isVoice = m.content.startsWith("🎤 ");
+    var isImage = m.content.startsWith("🖼️ ") || m.content.match(/https?:\/\/.*\.(jpeg|jpg|gif|png|webp)/i);
+    var isDoc = m.content.startsWith("📎 ") || m.content.match(/https?:\/\/.*\.(pdf|doc|docx)/i);
+
     return (
         <View style={{ marginBottom: spacing.sm, position: "relative" }}>
             <View style={{ position: "absolute", left: isMine ? "auto" : 20, right: isMine ? 20 : "auto", top: 15, opacity: 0.5 }}>
@@ -104,7 +109,17 @@ function SwipeableMessage({ m, colors, onReply, onLongPress }: any) {
                             </View>
                         )}
 
-                        <Text style={{ fontSize: 15, lineHeight: 21, color: isMine ? "#fff" : colors.textPrimary }}>{m.content}</Text>
+                        {/* 👇 RENDER BASED ON TYPE */}
+                        {isVoice ? (
+                            <Text style={{ fontSize: 15, lineHeight: 21, color: isMine ? "#fff" : colors.textPrimary }}>🎤 Voice note</Text>
+                        ) : isImage ? (
+                            <Image source={{ uri: m.content.replace("🖼️ ", "").split("\n")[0] }} style={{ width: 220, height: 260, borderRadius: radius.lg, marginVertical: 4 }} resizeMode="cover" />
+                        ) : isDoc ? (
+                            <Text style={{ fontSize: 15, lineHeight: 21, color: isMine ? "#fff" : colors.textPrimary }}>📄 Document</Text>
+                        ) : (
+                            <Text style={{ fontSize: 15, lineHeight: 21, color: isMine ? "#fff" : colors.textPrimary }}>{m.content}</Text>
+                        )}
+
                         <Text style={[styles.time, { color: isMine ? "rgba(255,255,255,0.7)" : colors.textTertiary, textAlign: isMine ? "right" : "left" }]}>
                             {new Date(m.createdAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}
                         </Text>
