@@ -41,6 +41,7 @@ import {
     getAuthToken      // 👈 Added getAuthToken
 } from "../../src/api/client";
 import { useColors, spacing, radius } from "../../src/theme";
+import AudioMessage from "../../components/AudioMessage";
 
 var REACTIONS = [
     { type: "hug", emoji: "🤗" },
@@ -111,7 +112,7 @@ function SwipeableMessage({ m, colors, onReply, onLongPress }: any) {
 
                         {/* 👇 RENDER BASED ON TYPE */}
                         {isVoice ? (
-                            <Text style={{ fontSize: 15, lineHeight: 21, color: isMine ? "#fff" : colors.textPrimary }}>🎤 Voice note</Text>
+                            <AudioMessage url={m.content.replace("🎤 ", "")} isMine={isMine} />
                         ) : isImage ? (
                             <Image source={{ uri: m.content.replace("🖼️ ", "").split("\n")[0] }} style={{ width: 220, height: 260, borderRadius: radius.lg, marginVertical: 4 }} resizeMode="cover" />
                         ) : isDoc ? (
