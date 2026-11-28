@@ -13,7 +13,7 @@ model User {
   email         String    @unique
   password      String
   name          String
-  role          String    @deafult("USER")
+  role          String    @default("USER")
   suspended     Boolean   @default(false)
   username      String?   @unique
   expoPushToken String?
