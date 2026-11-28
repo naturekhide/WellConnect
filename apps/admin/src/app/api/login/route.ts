@@ -19,8 +19,8 @@ export async function POST(request: NextRequest) {
             return NextResponse.json({ error: "Invalid credentials" }, { status: 401 });
         }
 
-        if (user.role !== "ADMIN") {
-            return NextResponse.json({ error: "Access denied. Admins only." }, { status: 403 });
+        if (user.role !== "ADMIN" && user.role !== "MODERATOR") {
+            return NextResponse.json({ error: "Access denied. Admins and Moderators only." }, { status: 403 });
         }
 
         // Check password (Ensure bcryptjs is installed: pnpm add bcryptjs)
