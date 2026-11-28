@@ -20,7 +20,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import * as ImagePicker from "expo-image-picker";
 import * as ImageManipulator from "expo-image-manipulator";
-import EventSource from "react-native-sse"; // 👈 Added EventSource
+import EventSource from "react-native-sse";
 import {
     getCircle,
     joinCircle,
@@ -38,7 +38,7 @@ import {
     deleteCircle,
     updateCircle,
     kickCircleMember,
-    getAuthToken      // 👈 Added getAuthToken
+    getAuthToken
 } from "../../src/api/client";
 import { useColors, spacing, radius } from "../../src/theme";
 import AudioMessage from "../../components/AudioMessage";
@@ -88,7 +88,6 @@ function SwipeableMessage({ m, colors, onReply, onLongPress }: any) {
 
     var isMine = m.isMine;
 
-    // 👇 ADDED: Logic to detect voice, image, and doc URLs
     var isVoice = m.content.startsWith("🎤 ");
     var isImage = m.content.startsWith("🖼️ ") || m.content.match(/https?:\/\/.*\.(jpeg|jpg|gif|png|webp)/i);
     var isDoc = m.content.startsWith("📎 ") || m.content.match(/https?:\/\/.*\.(pdf|doc|docx)/i);
@@ -111,7 +110,6 @@ function SwipeableMessage({ m, colors, onReply, onLongPress }: any) {
                             </View>
                         )}
 
-                        {/* 👇 RENDER BASED ON TYPE */}
                         {isVoice ? (
                             <AudioMessage url={m.content.replace("🎤 ", "")} isMine={isMine} />
                         ) : isImage ? (
@@ -144,13 +142,11 @@ export default function CircleDetailScreen() {
     var [tab, setTab] = useState("feed");
     var [joining, setJoining] = useState(false);
 
-    // 👇 Admin States
     var [showAdminMenu, setShowAdminMenu] = useState(false);
     var [pendingMembers, setPendingMembers] = useState<any[]>([]);
     var [activeMembers, setActiveMembers] = useState<any[]>([]);
     var [loadingMembers, setLoadingMembers] = useState(false);
 
-    // 👇 Edit States
     var [isEditing, setIsEditing] = useState(false);
     var [editName, setEditName] = useState("");
     var [editEmoji, setEditEmoji] = useState("");
@@ -286,7 +282,11 @@ export default function CircleDetailScreen() {
     var isCreator = circle.myRole === "creator";
 
     return (
-        <KeyboardAvoidingView style={[styles.container, { backgroundColor: colors.background }]} behavior={Platform.OS === "ios" ? "padding" : undefined}>
+        <KeyboardAvoidingView
+            style={[styles.container, { backgroundColor: colors.background }]}
+            behavior={Platform.OS === "ios" ? "padding" : "height"} // 👈 Changed to "height" for Android
+            keyboardVerticalOffset={Platform.OS === "ios" ? 0 : 20} // 👈 Helps the composer sit right above keyboard
+        >
             <View style={[styles.topBar, { borderBottomColor: colors.border, paddingTop: insets.top + spacing.sm }]}>
                 <TouchableOpacity onPress={function () { router.back(); }} style={styles.backBtn}>
                     <Text style={[styles.backText, { color: colors.textPrimary }]}>←</Text>
@@ -387,7 +387,6 @@ export default function CircleDetailScreen() {
                 )}
             </ScrollView>
 
-            {/* 👇 UPDATED ADMIN SETTINGS MODAL */}
             <Modal visible={showAdminMenu} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setShowAdminMenu(false)}>
                 <View style={{ flex: 1, backgroundColor: colors.background, paddingTop: insets.top + 20 }}>
                     <View style={{ flexDirection: "row", justifyContent: "space-between", padding: spacing.lg, borderBottomWidth: 1, borderBottomColor: colors.border }}>
@@ -401,7 +400,6 @@ export default function CircleDetailScreen() {
 
                     <ScrollView contentContainerStyle={{ padding: spacing.lg }}>
                         {isEditing ? (
-                            /* EDIT FORM VIEW */
                             <View>
                                 <Text style={[styles.inputLabel, { color: colors.textSecondary }]}>Circle Name</Text>
                                 <TextInput
@@ -437,7 +435,6 @@ export default function CircleDetailScreen() {
                                 </View>
                             </View>
                         ) : (
-                            /* MAIN MENU VIEW */
                             <View>
                                 <TouchableOpacity onPress={() => setIsEditing(true)} style={[styles.modalBtn, { backgroundColor: "transparent", borderColor: colors.border, borderWidth: 1, marginBottom: spacing.xl }]}>
                                     <Text style={{ color: colors.textPrimary, fontWeight: "600" }}>✏️ Edit Circle Details</Text>
@@ -657,6 +654,7 @@ function CircleFeed({ circleId, colors }: any) {
 }
 
 function CircleChat({ circleId, colors }: any) {
+    var insets = useSafeAreaInsets(); // 👈 Added insets here
     var [messages, setMessages] = useState<any[]>([]);
     var [loading, setLoading] = useState(true);
     var [text, setText] = useState("");
@@ -675,7 +673,7 @@ function CircleChat({ circleId, colors }: any) {
             headers: {
                 Authorization: `Bearer ${token}`,
             },
-        } as any); // 👈 Added 'as any' to fix the TS error
+        } as any);
 
         es.addEventListener("message", (event: any) => {
             if (event.data) {
@@ -689,7 +687,7 @@ function CircleChat({ circleId, colors }: any) {
                             id: m.id,
                             content: m.content,
                             createdAt: m.createdAt,
-                            isMine: m.isMine, // The backend already calculates this
+                            isMine: m.isMine,
                             user: m.user,
                             replyTo: null,
                             reactions: []
@@ -767,7 +765,11 @@ function CircleChat({ circleId, colors }: any) {
                 )}
             </ScrollView>
 
-            <View style={[styles.chatComposer, { borderTopColor: colors.border }]}>
+            {/* 👇 APPLIED SAFE AREA BOTTOM PADDING */}
+            <View style={[styles.chatComposer, {
+                borderTopColor: colors.border,
+                paddingBottom: Math.max(insets.bottom, spacing.md)
+            }]}>
                 {replyingTo && (
                     <View style={[styles.replyPreview, { backgroundColor: colors.surfaceAlt, borderLeftColor: colors.primary }]}>
                         <View style={{ flex: 1 }}><Text style={{ fontSize: 12, fontWeight: "600", color: colors.primary }}>Replying to {replyingTo.isMine ? "yourself" : replyingTo.user?.name}</Text><Text style={{ fontSize: 12, color: colors.textSecondary }} numberOfLines={1}>{replyingTo.content}</Text></View>
