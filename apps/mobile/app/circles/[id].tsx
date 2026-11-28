@@ -780,11 +780,34 @@ function CircleChat({ circleId, colors }: any) {
                         <TouchableOpacity onPress={function () { setEditingMessage(null); setText(""); }}><Text style={{ color: colors.textSecondary, fontSize: 16 }}>✕</Text></TouchableOpacity>
                     </View>
                 )}
-                <View style={{ flexDirection: "row", gap: spacing.sm, alignItems: "flex-end" }}>
-                    <TextInput style={[styles.chatInput, { backgroundColor: colors.surfaceAlt, color: colors.textPrimary, borderColor: colors.border }]} value={text} onChangeText={setText} placeholder={editingMessage ? "Edit message..." : "Message the circle..."} placeholderTextColor={colors.textTertiary} multiline />
-                    <TouchableOpacity onPress={handleSend} disabled={!text.trim() || sending} style={[styles.chatSend, { backgroundColor: text.trim() ? colors.primary : colors.border }]}>
-                        <Text style={{ color: text.trim() ? "#fff" : colors.textTertiary, fontSize: 16, fontWeight: "700" }}>{sending ? "..." : (editingMessage ? "✓" : "→")}</Text>
-                    </TouchableOpacity>
+                <View style={{ flexDirection: "row", gap: spacing.sm, alignItems: "center" }}>
+                    <TextInput
+                        style={[styles.chatInput, { backgroundColor: colors.surfaceAlt, color: colors.textPrimary, borderColor: colors.border, flex: 1 }]}
+                        value={text}
+                        onChangeText={setText}
+                        placeholder={editingMessage ? "Edit message..." : "Message the circle..."}
+                        placeholderTextColor={colors.textTertiary}
+                        multiline
+                    />
+
+                    {text.trim().length === 0 && !editingMessage ? (
+                        <View style={{ width: 40, height: 40, justifyContent: 'center', alignItems: 'center' }}>
+                            <VoiceNoteButton
+                                circleId={circleId}
+                                onSent={function () { }}
+                            />
+                        </View>
+                    ) : (
+                        <TouchableOpacity
+                            onPress={handleSend}
+                            disabled={!text.trim() || sending}
+                            style={[styles.chatSend, { backgroundColor: text.trim() ? colors.primary : colors.border }]}
+                        >
+                            <Text style={{ color: text.trim() ? "#fff" : colors.textTertiary, fontSize: 16, fontWeight: "700" }}>
+                                {sending ? "..." : (editingMessage ? "✓" : "→")}
+                            </Text>
+                        </TouchableOpacity>
+                    )}
                 </View>
             </View>
 

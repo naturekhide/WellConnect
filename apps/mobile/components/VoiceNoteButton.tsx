@@ -97,7 +97,7 @@ export default function VoiceNoteButton({ userId, circleId, onSent }: { userId?:
 
     // Otherwise, show the normal mic button
     return (
-        <TouchableOpacity onPress={startRecording} style={styles.iconBtn}>
+        <TouchableOpacity onPress={startRecording} style={{ width: 40, height: 40, justifyContent: 'center', alignItems: 'center' }}>
             <Ionicons name="mic-outline" size={24} color="#94a3b8" />
         </TouchableOpacity>
     );
