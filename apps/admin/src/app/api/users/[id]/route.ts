@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { logAdminAction } from "@/lib/admin-logger";
+import { cookies } from "next/headers";
 
 export async function PATCH(
     request: NextRequest,
@@ -8,6 +9,19 @@ export async function PATCH(
 ) {
     try {
         const { id } = await params;
+
+        // 👇 1. Check the requester's role
+        const cookieStore = await cookies();
+        const adminId = cookieStore.get("admin_session")?.value;
+        if (!adminId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+
+        const requester = await prisma.user.findUnique({ where: { id: adminId } });
+
+        // 👇 2. If they are not an ADMIN, block the request
+        if (!requester || requester.role !== "ADMIN") {
+            return NextResponse.json({ error: "Forbidden: Only Super Admins can manage users." }, { status: 403 });
+        }
+
         const body = await request.json();
         const { role, suspended } = body;
 
@@ -20,7 +34,7 @@ export async function PATCH(
             },
         });
 
-        // 🛑 Log the actions
+        // Log the actions
         if (role !== undefined) {
             await logAdminAction({
                 action: "CHANGE_ROLE",

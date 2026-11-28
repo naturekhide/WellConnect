@@ -1,10 +1,18 @@
 import Link from 'next/link'
+import { cookies } from 'next/headers'
+import { prisma } from '@/lib/prisma'
 
-export default function DashboardLayout({
+export default async function DashboardLayout({
     children,
 }: {
     children: React.ReactNode
 }) {
+    // 👇 1. Fetch the current admin's role from the database
+    const cookieStore = await cookies();
+    const adminId = cookieStore.get("admin_session")?.value;
+    const user = adminId ? await prisma.user.findUnique({ where: { id: adminId }, select: { role: true } }) : null;
+    const isSuperAdmin = user?.role === "ADMIN";
+
     return (
         <div className="flex h-screen bg-gray-50 text-slate-900">
             <aside className="w-64 bg-slate-900 text-white flex flex-col">
@@ -15,9 +23,14 @@ export default function DashboardLayout({
                     <Link href="/" className="block px-4 py-3 rounded-lg hover:bg-slate-800 transition-colors">
                         📊 Overview
                     </Link>
-                    <Link href="/users" className="block px-4 py-3 rounded-lg hover:bg-slate-800 transition-colors">
-                        👥 Users
-                    </Link>
+
+                    {/* 👇 2. Only show Users if Super Admin */}
+                    {isSuperAdmin && (
+                        <Link href="/users" className="block px-4 py-3 rounded-lg hover:bg-slate-800 transition-colors">
+                            👥 Users
+                        </Link>
+                    )}
+
                     <Link href="/posts" className="block px-4 py-3 rounded-lg hover:bg-slate-800 transition-colors">
                         📝 Content Moderation
                     </Link>

@@ -135,6 +135,7 @@ export default function UsersPage() {
                                             className="text-sm border border-gray-300 rounded px-2 py-1 outline-none focus:border-emerald-500"
                                         >
                                             <option value="USER">User</option>
+                                            <option value="MODERATOR">Moderator</option>
                                             <option value="ADMIN">Admin</option>
                                         </select>
 
