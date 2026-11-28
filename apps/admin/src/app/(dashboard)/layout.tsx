@@ -11,7 +11,7 @@ export default async function DashboardLayout({
     const cookieStore = await cookies();
     const adminId = cookieStore.get("admin_session")?.value;
     const user = adminId ? await prisma.user.findUnique({ where: { id: adminId }, select: { role: true } }) : null;
-    const isSuperAdmin = user?.role === "ADMIN";
+    const isStaff = user?.role === "ADMIN" || user?.role === "SUPER_ADMIN";
 
     return (
         <div className="flex h-screen bg-gray-50 text-slate-900">
@@ -25,7 +25,7 @@ export default async function DashboardLayout({
                     </Link>
 
                     {/* 👇 2. Only show Users if Super Admin */}
-                    {isSuperAdmin && (
+                    {isStaff && (
                         <Link href="/users" className="block px-4 py-3 rounded-lg hover:bg-slate-800 transition-colors">
                             👥 Users
                         </Link>

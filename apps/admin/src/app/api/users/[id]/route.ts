@@ -15,11 +15,12 @@ export async function PATCH(
         const adminId = cookieStore.get("admin_session")?.value;
         if (!adminId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
+
         const requester = await prisma.user.findUnique({ where: { id: adminId } });
 
-        // 👇 2. If they are not an ADMIN, block the request
-        if (!requester || requester.role !== "ADMIN") {
-            return NextResponse.json({ error: "Forbidden: Only Super Admins can manage users." }, { status: 403 });
+        // 👇 2. If they are not an ADMIN or SUPER_ADMIN, block the request
+        if (!requester || (requester.role !== "ADMIN" && requester.role !== "SUPER_ADMIN")) {
+            return NextResponse.json({ error: "Forbidden: Only Admins can manage users." }, { status: 403 });
         }
 
         const body = await request.json();

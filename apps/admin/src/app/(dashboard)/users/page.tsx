@@ -137,6 +137,7 @@ export default function UsersPage() {
                                             <option value="USER">User</option>
                                             <option value="MODERATOR">Moderator</option>
                                             <option value="ADMIN">Admin</option>
+                                            <option value="SUPER_ADMIN">Super Admin</option>
                                         </select>
 
                                         {/* Ban/Unban Button */}
