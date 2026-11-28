@@ -692,11 +692,11 @@ function CircleChat({ circleId, colors }: any) {
     if (loading) return <ActivityIndicator style={{ marginTop: spacing.xl }} color={colors.primary} />;
 
     return (
-        <View style={{ flex: 1 }}> {/* 👈 flex: 1 makes it fill the screen */}
+        <View style={{ flex: 1 }}>
             <ScrollView
                 ref={scrollRef}
                 showsVerticalScrollIndicator={false}
-                style={{ flex: 1 }}  {/* 👈 flex: 1 instead of maxHeight: 400 */}
+                style={{ flex: 1 }}
                 contentContainerStyle={{ padding: spacing.lg }}
             >
                 {messages.length === 0 ? (
