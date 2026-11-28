@@ -42,6 +42,7 @@ import {
 } from "../../src/api/client";
 import { useColors, spacing, radius } from "../../src/theme";
 import AudioMessage from "../../components/AudioMessage";
+import VoiceNoteButton from "../../components/VoiceNoteButton";
 
 var REACTIONS = [
     { type: "hug", emoji: "🤗" },

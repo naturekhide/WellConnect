@@ -1,10 +1,10 @@
 import React, { useState, useEffect } from "react";
 import { View, Text, StyleSheet, TouchableOpacity, Alert } from "react-native";
 import { useAudioRecorder, RecordingPresets, AudioModule } from "expo-audio";
-import { uploadImages, sendDM } from "../src/api/client";
+import { sendDM, sendCircleMessage, uploadImages } from "../src/api/client";
 import { Ionicons } from "@expo/vector-icons";
 
-export default function VoiceNoteButton({ userId, onSent }: { userId: string, onSent: () => void }) {
+export default function VoiceNoteButton({ userId, circleId, onSent }: { userId?: string, circleId?: string, onSent: () => void }) {
     const recorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
     const [isRecording, setIsRecording] = useState(false);
     const [isUploading, setIsUploading] = useState(false);
@@ -54,7 +54,13 @@ export default function VoiceNoteButton({ userId, onSent }: { userId: string, on
             const uploadResult = await uploadImages([uri]);
             const audioUrl = uploadResult.urls[0];
 
-            await sendDM(userId, `🎤 ${audioUrl}`);
+            // 👇 ROUTE TO CIRCLE OR DM BASED ON PROPS
+            if (circleId) {
+                await sendCircleMessage(circleId, `🎤 ${audioUrl}`);
+            } else if (userId) {
+                await sendDM(userId, `🎤 ${audioUrl}`);
+            }
+
             if (onSent) onSent();
         } catch (err: any) {
             Alert.alert("Upload Failed", err.message);
