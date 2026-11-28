@@ -283,9 +283,9 @@ export default function CircleDetailScreen() {
 
     return (
         <KeyboardAvoidingView
-            style={[styles.container, { backgroundColor: colors.background }]}
-            behavior={Platform.OS === "ios" ? "padding" : "height"}
-            keyboardVerticalOffset={Platform.OS === "ios" ? 0 : 20}
+            style={[styles.container, { backgroundColor: colors.background, flex: 1 }]}
+            behavior={Platform.OS === "ios" ? "padding" : undefined} 
+            keyboardVerticalOffset={Platform.OS === "ios" ? 90 : 0}
         >
             <View style={[styles.topBar, { borderBottomColor: colors.border, paddingTop: insets.top + spacing.sm }]}>
                 <TouchableOpacity onPress={function () { router.back(); }} style={styles.backBtn}>
@@ -713,6 +713,7 @@ function CircleChat({ circleId, colors }: any) {
 
             <View style={[styles.chatComposer, {
                 borderTopColor: colors.border,
+                backgroundColor: colors.background, // 👈 Add this
                 paddingBottom: Math.max(insets.bottom, spacing.md)
             }]}>
                 {replyingTo && (
