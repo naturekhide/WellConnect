@@ -284,7 +284,7 @@ export default function CircleDetailScreen() {
     return (
         <KeyboardAvoidingView
             style={[styles.container, { backgroundColor: colors.background, flex: 1 }]}
-            behavior={Platform.OS === "ios" ? "padding" : undefined} 
+            behavior={Platform.OS === "ios" ? "padding" : undefined}
             keyboardVerticalOffset={Platform.OS === "ios" ? 90 : 0}
         >
             <View style={[styles.topBar, { borderBottomColor: colors.border, paddingTop: insets.top + spacing.sm }]}>
@@ -304,7 +304,6 @@ export default function CircleDetailScreen() {
                 )}
             </View>
 
-            {/* 👇 ONLY THE HEADER AND TABS ARE IN THE SCROLLVIEW */}
             {tab !== "chat" || !isMember ? (
                 <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
                     <View style={[styles.header, { borderBottomColor: colors.border }]}>
@@ -388,7 +387,6 @@ export default function CircleDetailScreen() {
                     )}
                 </ScrollView>
             ) : (
-                /* 👇 CHAT IS PULLED OUT SO IT CAN FILL THE REST OF THE SCREEN */
                 <View style={{ flex: 1 }}>
                     <View style={[styles.header, { borderBottomColor: colors.border }]}>
                         <View style={styles.headerTop}>
@@ -429,9 +427,113 @@ export default function CircleDetailScreen() {
                 </View>
             )}
 
-            {/* MODAL... (Keep this exactly the same) */}
             <Modal visible={showAdminMenu} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setShowAdminMenu(false)}>
-                {/* ... */}
+                <View style={{ flex: 1, backgroundColor: colors.background, paddingTop: insets.top + 20 }}>
+                    <View style={{ flexDirection: "row", justifyContent: "space-between", padding: spacing.lg, borderBottomWidth: 1, borderBottomColor: colors.border }}>
+                        <Text style={{ fontSize: 20, fontWeight: "700", color: colors.textPrimary }}>
+                            {isEditing ? "Edit Circle Details" : "Admin Settings"}
+                        </Text>
+                        <TouchableOpacity onPress={() => setShowAdminMenu(false)}>
+                            <Text style={{ color: colors.primary, fontWeight: "600", fontSize: 16 }}>Done</Text>
+                        </TouchableOpacity>
+                    </View>
+
+                    <ScrollView contentContainerStyle={{ padding: spacing.lg }}>
+                        {isEditing ? (
+                            <View>
+                                <Text style={[styles.inputLabel, { color: colors.textSecondary }]}>Circle Name</Text>
+                                <TextInput
+                                    value={editName}
+                                    onChangeText={setEditName}
+                                    style={[styles.input, { color: colors.textPrimary, borderColor: colors.border, backgroundColor: colors.surface }]}
+                                />
+
+                                <Text style={[styles.inputLabel, { color: colors.textSecondary }]}>Emoji</Text>
+                                <TextInput
+                                    value={editEmoji}
+                                    onChangeText={setEditEmoji}
+                                    maxLength={2}
+                                    style={[styles.input, { color: colors.textPrimary, borderColor: colors.border, backgroundColor: colors.surface }]}
+                                />
+
+                                <Text style={[styles.inputLabel, { color: colors.textSecondary }]}>Description</Text>
+                                <TextInput
+                                    value={editDescription}
+                                    onChangeText={setEditDescription}
+                                    multiline
+                                    numberOfLines={3}
+                                    style={[styles.input, { height: 100, textAlignVertical: "top", color: colors.textPrimary, borderColor: colors.border, backgroundColor: colors.surface }]}
+                                />
+
+                                <View style={{ flexDirection: "row", gap: spacing.md, marginTop: spacing.xl }}>
+                                    <TouchableOpacity onPress={() => setIsEditing(false)} style={[styles.modalBtn, { backgroundColor: "transparent", borderColor: colors.border, borderWidth: 1 }]}>
+                                        <Text style={{ color: colors.textPrimary, fontWeight: "600" }}>Cancel</Text>
+                                    </TouchableOpacity>
+                                    <TouchableOpacity onPress={handleSaveEdit} disabled={savingEdit} style={[styles.modalBtn, { backgroundColor: colors.primary }]}>
+                                        <Text style={{ color: "#fff", fontWeight: "600" }}>{savingEdit ? "Saving..." : "Save"}</Text>
+                                    </TouchableOpacity>
+                                </View>
+                            </View>
+                        ) : (
+                            <View>
+                                <TouchableOpacity onPress={() => setIsEditing(true)} style={[styles.modalBtn, { backgroundColor: "transparent", borderColor: colors.border, borderWidth: 1, marginBottom: spacing.xl }]}>
+                                    <Text style={{ color: colors.textPrimary, fontWeight: "600" }}>✏️ Edit Circle Details</Text>
+                                </TouchableOpacity>
+
+                                <Text style={{ fontSize: 16, fontWeight: "700", color: colors.textSecondary, marginBottom: spacing.md }}>
+                                    Pending Requests
+                                </Text>
+                                {loadingMembers ? (
+                                    <ActivityIndicator color={colors.primary} />
+                                ) : pendingMembers.length === 0 ? (
+                                    <Text style={{ color: colors.textTertiary, fontStyle: "italic", marginBottom: spacing.xl }}>No pending requests right now.</Text>
+                                ) : (
+                                    pendingMembers.map((m: any) => (
+                                        <View key={m.id} style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingVertical: spacing.md, borderBottomWidth: 1, borderBottomColor: colors.borderLight }}>
+                                            <View>
+                                                <Text style={{ color: colors.textPrimary, fontWeight: "600", fontSize: 15 }}>{m.user.name}</Text>
+                                                <Text style={{ color: colors.textSecondary, fontSize: 13 }}>@{m.user.username}</Text>
+                                            </View>
+                                            <View style={{ flexDirection: "row", gap: 8 }}>
+                                                <TouchableOpacity onPress={() => handleApprove(m.user.id)} style={{ backgroundColor: colors.primary, paddingHorizontal: 12, paddingVertical: 6, borderRadius: radius.md }}>
+                                                    <Text style={{ color: "#fff", fontWeight: "600", fontSize: 12 }}>Approve</Text>
+                                                </TouchableOpacity>
+                                                <TouchableOpacity onPress={() => handleKickMember(m.user.id, m.user.name)} style={{ backgroundColor: colors.dangerLight, paddingHorizontal: 12, paddingVertical: 6, borderRadius: radius.md }}>
+                                                    <Text style={{ color: colors.danger, fontWeight: "600", fontSize: 12 }}>Reject</Text>
+                                                </TouchableOpacity>
+                                            </View>
+                                        </View>
+                                    ))
+                                )}
+
+                                <Text style={{ fontSize: 16, fontWeight: "700", color: colors.textSecondary, marginTop: spacing.xl, marginBottom: spacing.md }}>
+                                    Current Members
+                                </Text>
+                                {activeMembers.length === 0 ? (
+                                    <Text style={{ color: colors.textTertiary, fontStyle: "italic" }}>No active members yet.</Text>
+                                ) : (
+                                    activeMembers.map((m: any) => (
+                                        <View key={m.id} style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingVertical: spacing.md, borderBottomWidth: 1, borderBottomColor: colors.borderLight }}>
+                                            <View>
+                                                <Text style={{ color: colors.textPrimary, fontWeight: "600", fontSize: 15 }}>{m.user.name}</Text>
+                                                <Text style={{ color: colors.textSecondary, fontSize: 13 }}>@{m.user.username}</Text>
+                                            </View>
+                                            <TouchableOpacity onPress={() => handleKickMember(m.user.id, m.user.name)} style={{ backgroundColor: "transparent", borderColor: colors.danger, borderWidth: 1, paddingHorizontal: 12, paddingVertical: 6, borderRadius: radius.md }}>
+                                                <Text style={{ color: colors.danger, fontWeight: "600", fontSize: 12 }}>Remove</Text>
+                                            </TouchableOpacity>
+                                        </View>
+                                    ))
+                                )}
+
+                                <View style={{ marginTop: spacing.xxl, paddingTop: spacing.xl, borderTopWidth: 1, borderTopColor: colors.border }}>
+                                    <TouchableOpacity onPress={handleDeleteCircle} style={{ backgroundColor: "#ef444420", padding: spacing.lg, borderRadius: radius.lg, alignItems: "center", borderWidth: 1, borderColor: "#ef4444" }}>
+                                        <Text style={{ color: "#ef4444", fontWeight: "700", fontSize: 16 }}>Delete Circle</Text>
+                                    </TouchableOpacity>
+                                </View>
+                            </View>
+                        )}
+                    </ScrollView>
+                </View>
             </Modal>
         </KeyboardAvoidingView>
     );
@@ -443,6 +545,7 @@ function CircleFeed({ circleId, colors }: any) {
     var [content, setContent] = useState("");
     var [images, setImages] = useState<string[]>([]);
     var [posting, setPosting] = useState(false);
+    var [lightboxImage, setLightboxImage] = useState<string | null>(null); // 👈 Lightbox state
 
     useEffect(function () { load(); }, []);
 
@@ -556,19 +659,28 @@ function CircleFeed({ circleId, colors }: any) {
                                         <Text style={{ fontWeight: "400", color: colors.textTertiary }}>{" · " + timeAgo(post.createdAt)}</Text>
                                     </Text>
                                     {post.content ? <Text style={[styles.postText, { color: colors.textPrimary }]}>{post.content}</Text> : null}
+
+                                    {/* 👇 IMAGE WRAPPER WITH LIGHTBOX TAP */}
                                     {post.imageUrls && post.imageUrls.length > 0 && (
                                         <View style={{ marginTop: spacing.sm }}>
-                                            <Image
-                                                source={{
-                                                    uri: post.imageUrls[0].startsWith("http")
-                                                        ? post.imageUrls[0]
-                                                        : "https://well-connect-web.vercel.app" + post.imageUrls[0]
-                                                }}
-                                                style={styles.postImage}
-                                                resizeMode="cover"
-                                            />
+                                            <TouchableOpacity onPress={function () {
+                                                setLightboxImage(post.imageUrls[0].startsWith("http")
+                                                    ? post.imageUrls[0]
+                                                    : "https://well-connect-web.vercel.app" + post.imageUrls[0]);
+                                            }}>
+                                                <Image
+                                                    source={{
+                                                        uri: post.imageUrls[0].startsWith("http")
+                                                            ? post.imageUrls[0]
+                                                            : "https://well-connect-web.vercel.app" + post.imageUrls[0]
+                                                    }}
+                                                    style={styles.postImage}
+                                                    resizeMode="cover"
+                                                />
+                                            </TouchableOpacity>
                                         </View>
                                     )}
+
                                     <View style={styles.postActions}>
                                         {REACTIONS.map(function (r) {
                                             var isActive = post.myReaction === r.type;
@@ -587,6 +699,29 @@ function CircleFeed({ circleId, colors }: any) {
                     );
                 })
             )}
+
+            {/* 👇 LIGHTBOX MODAL */}
+            <Modal visible={lightboxImage !== null} transparent animationType="fade" onRequestClose={function () { setLightboxImage(null); }}>
+                <TouchableOpacity
+                    style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.95)", justifyContent: "center", alignItems: "center" }}
+                    activeOpacity={1}
+                    onPress={function () { setLightboxImage(null); }}
+                >
+                    {lightboxImage && (
+                        <Image
+                            source={{ uri: lightboxImage }}
+                            style={{ width: "100%", height: "80%" }}
+                            resizeMode="contain"
+                        />
+                    )}
+                    <TouchableOpacity
+                        style={{ position: "absolute", top: 60, right: 20, padding: 10 }}
+                        onPress={function () { setLightboxImage(null); }}
+                    >
+                        <Ionicons name="close-circle" size={36} color="#fff" />
+                    </TouchableOpacity>
+                </TouchableOpacity>
+            </Modal>
         </View>
     );
 }
@@ -713,7 +848,7 @@ function CircleChat({ circleId, colors }: any) {
 
             <View style={[styles.chatComposer, {
                 borderTopColor: colors.border,
-                backgroundColor: colors.background, // 👈 Add this
+                backgroundColor: colors.background,
                 paddingBottom: Math.max(insets.bottom, spacing.md)
             }]}>
                 {replyingTo && (
