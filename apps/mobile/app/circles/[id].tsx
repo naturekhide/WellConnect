@@ -592,7 +592,7 @@ function CircleFeed({ circleId, colors }: any) {
 }
 
 function CircleChat({ circleId, colors }: any) {
-    var insets = useSafeAreaInsets(); // 👈 Added insets here
+    var insets = useSafeAreaInsets();
     var [messages, setMessages] = useState<any[]>([]);
     var [loading, setLoading] = useState(true);
     var [text, setText] = useState("");
@@ -692,10 +692,18 @@ function CircleChat({ circleId, colors }: any) {
     if (loading) return <ActivityIndicator style={{ marginTop: spacing.xl }} color={colors.primary} />;
 
     return (
-        <View style={{ flex: 1 }}> 
-            <ScrollView ref={scrollRef} showsVerticalScrollIndicator={false} style={{ flex: 1 }} contentContainerStyle={{ padding: spacing.lg }}> 
+        <View style={{ flex: 1 }}> {/* 👈 flex: 1 makes it fill the screen */}
+            <ScrollView
+                ref={scrollRef}
+                showsVerticalScrollIndicator={false}
+                style={{ flex: 1 }}  {/* 👈 flex: 1 instead of maxHeight: 400 */}
+                contentContainerStyle={{ padding: spacing.lg }}
+            >
                 {messages.length === 0 ? (
-                    <View style={styles.emptyBox}><Text style={{ fontSize: 40, marginBottom: spacing.md }}>💬</Text><Text style={[styles.emptyText, { color: colors.textSecondary }]}>No messages yet. Say hi.</Text></View>
+                    <View style={styles.emptyBox}>
+                        <Text style={{ fontSize: 40, marginBottom: spacing.md }}>💬</Text>
+                        <Text style={[styles.emptyText, { color: colors.textSecondary }]}>No messages yet. Say hi.</Text>
+                    </View>
                 ) : (
                     messages.map(function (m: any) {
                         return <SwipeableMessage key={m.id} m={m} colors={colors} onReply={function () { setReplyingTo(m); setEditingMessage(null); setText(""); }} onLongPress={function () { setMenuMessage(m); }} />;
@@ -703,7 +711,6 @@ function CircleChat({ circleId, colors }: any) {
                 )}
             </ScrollView>
 
-            {/* 👇 APPLIED SAFE AREA BOTTOM PADDING */}
             <View style={[styles.chatComposer, {
                 borderTopColor: colors.border,
                 paddingBottom: Math.max(insets.bottom, spacing.md)
