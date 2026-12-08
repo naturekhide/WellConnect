@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { View, Text, StyleSheet, TextInput, ScrollView, RefreshControl, Modal, TouchableOpacity, Alert } from "react-native";
+import { View, Text, StyleSheet, TextInput, ScrollView, RefreshControl, Modal, TouchableOpacity, Alert, KeyboardAvoidingView, Platform } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { getJournal, saveJournal, getAuthToken } from "../../src/api/client";
 import { Button, EmptyState, Skeleton } from "../../src/components";
@@ -47,7 +47,6 @@ export default function JournalScreen() {
         setSaving(false);
     };
 
-    // 👇 DELETE HANDLER
     var handleDelete = async function () {
         if (!entryToDelete) return;
         try {
@@ -63,7 +62,6 @@ export default function JournalScreen() {
         }
     };
 
-    // 👇 EDIT HANDLER
     var handleSaveEdit = async function () {
         if (!menuEntry) return;
         try {
@@ -149,7 +147,6 @@ export default function JournalScreen() {
                                         <Text style={styles.entryEmoji}>{getSentimentEmoji(entry.sentiment)}</Text>
                                         <Text style={[styles.entryDate, { color: colors.textTertiary }]}>{formatDate(entry.createdAt)}</Text>
                                     </View>
-                                    {/* 👇 THREE DOT MENU */}
                                     <TouchableOpacity onPress={() => { setMenuEntry(entry); setEditText(entry.content); }}>
                                         <Text style={{ color: colors.textTertiary, fontSize: 20, fontWeight: "bold", paddingHorizontal: 4 }}>···</Text>
                                     </TouchableOpacity>
@@ -161,38 +158,44 @@ export default function JournalScreen() {
                 )}
             </ScrollView>
 
-            {/* 👇 ACTION SHEET MODAL */}
+            {/* 👇 ACTION SHEET MODAL (With Keyboard Avoiding View) */}
             <Modal visible={menuEntry !== null && entryToDelete === null} transparent animationType="fade">
-                <TouchableOpacity style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.5)", justifyContent: "flex-end" }} activeOpacity={1} onPress={() => { setMenuEntry(null); setIsEditing(false); }}>
-                    <View style={{ backgroundColor: colors.surface, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 24, paddingBottom: 40 }}>
-                        {isEditing ? (
-                            <View>
-                                <Text style={{ color: colors.textPrimary, fontWeight: "bold", marginBottom: 12, fontSize: 18 }}>Edit Entry</Text>
-                                <TextInput
-                                    value={editText}
-                                    onChangeText={setEditText}
-                                    multiline
-                                    style={{ backgroundColor: colors.surfaceAlt, color: colors.textPrimary, padding: 12, borderRadius: 8, minHeight: 100, textAlignVertical: "top", borderWidth: 1, borderColor: colors.border }}
-                                />
-                                <TouchableOpacity onPress={handleSaveEdit} style={{ backgroundColor: colors.primary, padding: 12, borderRadius: 8, alignItems: "center", marginTop: 12 }}>
-                                    <Text style={{ color: "#fff", fontWeight: "bold" }}>Save Changes</Text>
-                                </TouchableOpacity>
-                            </View>
-                        ) : (
-                            <View>
-                                <TouchableOpacity style={{ flexDirection: "row", alignItems: "center", paddingVertical: 16, borderBottomWidth: 1, borderBottomColor: colors.borderLight }} onPress={() => { setMenuEntry(null); }}>
-                                    <Text style={{ color: colors.textPrimary, fontSize: 16 }}>👁️ View Entry</Text>
-                                </TouchableOpacity>
-                                <TouchableOpacity style={{ flexDirection: "row", alignItems: "center", paddingVertical: 16, borderBottomWidth: 1, borderBottomColor: colors.borderLight }} onPress={() => setIsEditing(true)}>
-                                    <Text style={{ color: colors.textPrimary, fontSize: 16 }}>✏️ Edit Entry</Text>
-                                </TouchableOpacity>
-                                <TouchableOpacity style={{ flexDirection: "row", alignItems: "center", paddingVertical: 16 }} onPress={() => setEntryToDelete(menuEntry)}>
-                                    <Text style={{ color: colors.danger, fontSize: 16 }}>🗑️ Delete Entry</Text>
-                                </TouchableOpacity>
-                            </View>
-                        )}
-                    </View>
-                </TouchableOpacity>
+                <KeyboardAvoidingView
+                    style={{ flex: 1 }}
+                    behavior={Platform.OS === "ios" ? "padding" : "height"}
+                >
+                    <TouchableOpacity style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.5)", justifyContent: "flex-end" }} activeOpacity={1} onPress={() => { setMenuEntry(null); setIsEditing(false); }}>
+                        <View style={{ backgroundColor: colors.surface, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 24, paddingBottom: Math.max(insets.bottom, 40) }}>
+                            {isEditing ? (
+                                <View>
+                                    <Text style={{ color: colors.textPrimary, fontWeight: "bold", marginBottom: 12, fontSize: 18 }}>Edit Entry</Text>
+                                    <TextInput
+                                        value={editText}
+                                        onChangeText={setEditText}
+                                        multiline
+                                        autoFocus
+                                        style={{ backgroundColor: colors.surfaceAlt, color: colors.textPrimary, padding: 12, borderRadius: 8, minHeight: 100, textAlignVertical: "top", borderWidth: 1, borderColor: colors.border }}
+                                    />
+                                    <TouchableOpacity onPress={handleSaveEdit} style={{ backgroundColor: colors.primary, padding: 12, borderRadius: 8, alignItems: "center", marginTop: 12 }}>
+                                        <Text style={{ color: "#fff", fontWeight: "bold" }}>Save Changes</Text>
+                                    </TouchableOpacity>
+                                </View>
+                            ) : (
+                                <View>
+                                    <TouchableOpacity style={{ flexDirection: "row", alignItems: "center", paddingVertical: 16, borderBottomWidth: 1, borderBottomColor: colors.borderLight }} onPress={() => { setMenuEntry(null); }}>
+                                        <Text style={{ color: colors.textPrimary, fontSize: 16 }}>👁️ View Entry</Text>
+                                    </TouchableOpacity>
+                                    <TouchableOpacity style={{ flexDirection: "row", alignItems: "center", paddingVertical: 16, borderBottomWidth: 1, borderBottomColor: colors.borderLight }} onPress={() => setIsEditing(true)}>
+                                        <Text style={{ color: colors.textPrimary, fontSize: 16 }}>✏️ Edit Entry</Text>
+                                    </TouchableOpacity>
+                                    <TouchableOpacity style={{ flexDirection: "row", alignItems: "center", paddingVertical: 16 }} onPress={() => setEntryToDelete(menuEntry)}>
+                                        <Text style={{ color: colors.danger, fontSize: 16 }}>🗑️ Delete Entry</Text>
+                                    </TouchableOpacity>
+                                </View>
+                            )}
+                        </View>
+                    </TouchableOpacity>
+                </KeyboardAvoidingView>
             </Modal>
 
             {/* 👇 DELETE CONFIRMATION MODAL */}
