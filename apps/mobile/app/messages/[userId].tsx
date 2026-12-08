@@ -180,7 +180,7 @@ export default function ChatScreen() {
                     setMessages((prev) => {
                         // Prevent duplicates
                         var uniqueNew = newMessages.filter((nm: any) => !prev.some((pm: any) => pm.id === nm.id));
-                        
+
                         var formattedNew = uniqueNew.map((m: any) => ({
                             id: m.id,
                             content: m.content,
