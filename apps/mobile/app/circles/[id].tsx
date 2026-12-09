@@ -545,7 +545,7 @@ function CircleFeed({ circleId, colors }: any) {
     var [content, setContent] = useState("");
     var [images, setImages] = useState<string[]>([]);
     var [posting, setPosting] = useState(false);
-    var [lightboxImage, setLightboxImage] = useState<string | null>(null); // 👈 Lightbox state
+    var [lightboxImage, setLightboxImage] = useState<string | null>(null);
 
     useEffect(function () { load(); }, []);
 
@@ -660,7 +660,6 @@ function CircleFeed({ circleId, colors }: any) {
                                     </Text>
                                     {post.content ? <Text style={[styles.postText, { color: colors.textPrimary }]}>{post.content}</Text> : null}
 
-                                    {/* 👇 IMAGE WRAPPER WITH LIGHTBOX TAP */}
                                     {post.imageUrls && post.imageUrls.length > 0 && (
                                         <View style={{ marginTop: spacing.sm }}>
                                             <TouchableOpacity onPress={function () {
@@ -700,7 +699,6 @@ function CircleFeed({ circleId, colors }: any) {
                 })
             )}
 
-            {/* 👇 LIGHTBOX MODAL */}
             <Modal visible={lightboxImage !== null} transparent animationType="fade" onRequestClose={function () { setLightboxImage(null); }}>
                 <TouchableOpacity
                     style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.95)", justifyContent: "center", alignItems: "center" }}
@@ -895,25 +893,53 @@ function CircleChat({ circleId, colors }: any) {
             </View>
 
             <Modal visible={menuMessage !== null} transparent animationType="fade" onRequestClose={function () { setMenuMessage(null); }}>
-                <TouchableOpacity style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.5)", justifyContent: "flex-end" }} activeOpacity={1} onPress={function () { setMenuMessage(null); }}>
-                    <View style={{ backgroundColor: colors.surface, borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl, paddingBottom: 40 }}>
+                <TouchableOpacity style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.6)", justifyContent: "flex-end" }} activeOpacity={1} onPress={function () { setMenuMessage(null); }}>
+                    <View style={{ backgroundColor: colors.surface, borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingBottom: 40 }}>
                         {menuMessage && (
-                            <View style={{ paddingTop: spacing.md }}>
-                                <TouchableOpacity style={{ flexDirection: "row", alignItems: "center", padding: spacing.lg, borderBottomWidth: 1, borderBottomColor: colors.borderLight }} onPress={function () { setReplyingTo(menuMessage); setEditingMessage(null); setText(""); setMenuMessage(null); }}>
-                                    <Ionicons name="arrow-undo-outline" size={22} color={colors.textPrimary} style={{ marginRight: spacing.md }} /><Text style={{ fontSize: 16, color: colors.textPrimary }}>Reply</Text>
+                            <View>
+                                <View style={{ flexDirection: "row", justifyContent: "space-around", paddingVertical: 16, borderBottomWidth: 1, borderBottomColor: colors.border }}>
+                                    {["❤️", "😂", "👍", "😮", "😢"].map(function (emoji) {
+                                        return (
+                                            <TouchableOpacity key={emoji} onPress={function () { 
+                                                // Reaction logic here
+                                                setMenuMessage(null);
+                                            }}>
+                                                <Text style={{ fontSize: 32 }}>{emoji}</Text>
+                                            </TouchableOpacity>
+                                        );
+                                    })}
+                                </View>
+                                <TouchableOpacity 
+                                    style={{ flexDirection: "row", alignItems: "center", padding: 16, borderBottomWidth: 1, borderBottomColor: colors.borderLight }} 
+                                    onPress={function () { setReplyingTo(menuMessage); setEditingMessage(null); setText(""); setMenuMessage(null); }}
+                                >
+                                    <Ionicons name="arrow-undo-outline" size={22} color={colors.textPrimary} style={{ marginRight: 16 }} />
+                                    <Text style={{ fontSize: 16, color: colors.textPrimary, fontWeight: "500" }}>Reply</Text>
                                 </TouchableOpacity>
                                 {menuMessage.isMine && (Date.now() - new Date(menuMessage.createdAt).getTime() < 15 * 60 * 1000) && (
-                                    <TouchableOpacity style={{ flexDirection: "row", alignItems: "center", padding: spacing.lg, borderBottomWidth: 1, borderBottomColor: colors.borderLight }} onPress={function () { setEditingMessage(menuMessage); setReplyingTo(null); setText(menuMessage.content); setMenuMessage(null); }}>
-                                        <Ionicons name="pencil-outline" size={22} color={colors.textPrimary} style={{ marginRight: spacing.md }} /><Text style={{ fontSize: 16, color: colors.textPrimary }}>Edit</Text>
+                                    <TouchableOpacity 
+                                        style={{ flexDirection: "row", alignItems: "center", padding: 16, borderBottomWidth: 1, borderBottomColor: colors.borderLight }} 
+                                        onPress={function () { setEditingMessage(menuMessage); setReplyingTo(null); setText(menuMessage.content); setMenuMessage(null); }}
+                                    >
+                                        <Ionicons name="pencil-outline" size={22} color={colors.textPrimary} style={{ marginRight: 16 }} />
+                                        <Text style={{ fontSize: 16, color: colors.textPrimary, fontWeight: "500" }}>Edit</Text>
                                     </TouchableOpacity>
                                 )}
                                 {menuMessage.isMine && (
-                                    <TouchableOpacity style={{ flexDirection: "row", alignItems: "center", padding: spacing.lg, borderBottomWidth: 1, borderBottomColor: colors.borderLight }} onPress={function () { var idToDelete = menuMessage.id; setMenuMessage(null); setTimeout(function () { confirmDelete(idToDelete); }, 200); }}>
-                                        <Ionicons name="trash-outline" size={22} color={colors.danger} style={{ marginRight: spacing.md }} /><Text style={{ fontSize: 16, color: colors.danger }}>Delete</Text>
+                                    <TouchableOpacity 
+                                        style={{ flexDirection: "row", alignItems: "center", padding: 16, borderBottomWidth: 1, borderBottomColor: colors.borderLight }} 
+                                        onPress={function () { var idToDelete = menuMessage.id; setMenuMessage(null); setTimeout(function () { confirmDelete(idToDelete); }, 200); }}
+                                    >
+                                        <Ionicons name="trash-outline" size={22} color={colors.danger} style={{ marginRight: 16 }} />
+                                        <Text style={{ fontSize: 16, color: colors.danger, fontWeight: "500" }}>Delete</Text>
                                     </TouchableOpacity>
                                 )}
-                                <TouchableOpacity style={{ flexDirection: "row", alignItems: "center", padding: spacing.lg }} onPress={function () { setMenuMessage(null); }}>
-                                    <Ionicons name="close-outline" size={22} color={colors.textSecondary} style={{ marginRight: spacing.md }} /><Text style={{ fontSize: 16, color: colors.textSecondary }}>Cancel</Text>
+                                <TouchableOpacity 
+                                    style={{ flexDirection: "row", alignItems: "center", padding: 16 }} 
+                                    onPress={function () { setMenuMessage(null); }}
+                                >
+                                    <Ionicons name="close-outline" size={22} color={colors.textSecondary} style={{ marginRight: 16 }} />
+                                    <Text style={{ fontSize: 16, color: colors.textSecondary, fontWeight: "500" }}>Cancel</Text>
                                 </TouchableOpacity>
                             </View>
                         )}
