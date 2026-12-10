@@ -2,21 +2,16 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUserId } from "@/lib/get-user";
 
-export const dynamic = "force-dynamic";
-
 export async function POST(request: NextRequest, { params }: { params: { userId: string } }) {
-    var userIdOrNull = await getCurrentUserId(request);
-    if (!userIdOrNull) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    var userId: string = userIdOrNull;
+    var userId = await getCurrentUserId(request);
+    if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
     var body = await request.json();
     var { messageId, emoji } = body;
 
-    if (!messageId || !emoji) return NextResponse.json({ error: "Missing fields" }, { status: 400 });
-
-    // Check if reaction already exists
-    var existing = await prisma.messageReaction.findUnique({
-        where: { messageId_userId: { messageId, userId } }
+    // Check if a reaction already exists for this user and message
+    var existing = await prisma.messageReaction.findFirst({
+        where: { userId: userId, directMessageId: messageId }
     });
 
     if (existing) {
@@ -33,7 +28,7 @@ export async function POST(request: NextRequest, { params }: { params: { userId:
     } else {
         // Create new reaction
         await prisma.messageReaction.create({
-            data: { messageId, userId, emoji }
+            data: { userId, directMessageId: messageId, emoji }
         });
     }
 

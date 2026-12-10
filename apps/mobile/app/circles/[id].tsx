@@ -38,7 +38,8 @@ import {
     deleteCircle,
     updateCircle,
     kickCircleMember,
-    getAuthToken
+    getAuthToken,
+    reactToCircleMessage
 } from "../../src/api/client";
 import { useColors, spacing, radius } from "../../src/theme";
 import AudioMessage from "../../components/AudioMessage";
@@ -600,6 +601,7 @@ function CircleFeed({ circleId, colors }: any) {
         setPosting(false);
     };
 
+
     var handleReact = async function (postId: string, type: string) {
         try {
             var res = await reactToPost(postId, type);
@@ -808,6 +810,16 @@ function CircleChat({ circleId, colors }: any) {
         setSending(false);
     };
 
+    var handleReaction = async function (msgId: string, emoji: string) {
+        setMenuMessage(null);
+        try {
+            await reactToCircleMessage(circleId, msgId, emoji);
+            loadInitial();
+        } catch (e) {
+            Alert.alert("Error", "Could not react to message");
+        }
+    };
+
     var confirmDelete = function (messageId: string) {
         Alert.alert("Delete message?", "This cannot be undone.", [
             { text: "Cancel", style: "cancel" },
@@ -897,28 +909,28 @@ function CircleChat({ circleId, colors }: any) {
                     <View style={{ backgroundColor: colors.surface, borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingBottom: 40 }}>
                         {menuMessage && (
                             <View>
+                                {/* 👇 PASTE THE EMOJI ROW HERE */}
                                 <View style={{ flexDirection: "row", justifyContent: "space-around", paddingVertical: 16, borderBottomWidth: 1, borderBottomColor: colors.border }}>
                                     {["❤️", "😂", "👍", "😮", "😢"].map(function (emoji) {
                                         return (
-                                            <TouchableOpacity key={emoji} onPress={function () { 
-                                                // Reaction logic here
-                                                setMenuMessage(null);
-                                            }}>
+                                            <TouchableOpacity key={emoji} onPress={function () { handleReaction(menuMessage.id, emoji); }}>
                                                 <Text style={{ fontSize: 32 }}>{emoji}</Text>
                                             </TouchableOpacity>
                                         );
                                     })}
                                 </View>
-                                <TouchableOpacity 
-                                    style={{ flexDirection: "row", alignItems: "center", padding: 16, borderBottomWidth: 1, borderBottomColor: colors.borderLight }} 
+
+                                {/* REPLY BUTTON */}
+                                <TouchableOpacity
+                                    style={{ flexDirection: "row", alignItems: "center", padding: 16, borderBottomWidth: 1, borderBottomColor: colors.borderLight }}
                                     onPress={function () { setReplyingTo(menuMessage); setEditingMessage(null); setText(""); setMenuMessage(null); }}
                                 >
                                     <Ionicons name="arrow-undo-outline" size={22} color={colors.textPrimary} style={{ marginRight: 16 }} />
                                     <Text style={{ fontSize: 16, color: colors.textPrimary, fontWeight: "500" }}>Reply</Text>
                                 </TouchableOpacity>
                                 {menuMessage.isMine && (Date.now() - new Date(menuMessage.createdAt).getTime() < 15 * 60 * 1000) && (
-                                    <TouchableOpacity 
-                                        style={{ flexDirection: "row", alignItems: "center", padding: 16, borderBottomWidth: 1, borderBottomColor: colors.borderLight }} 
+                                    <TouchableOpacity
+                                        style={{ flexDirection: "row", alignItems: "center", padding: 16, borderBottomWidth: 1, borderBottomColor: colors.borderLight }}
                                         onPress={function () { setEditingMessage(menuMessage); setReplyingTo(null); setText(menuMessage.content); setMenuMessage(null); }}
                                     >
                                         <Ionicons name="pencil-outline" size={22} color={colors.textPrimary} style={{ marginRight: 16 }} />
@@ -926,16 +938,16 @@ function CircleChat({ circleId, colors }: any) {
                                     </TouchableOpacity>
                                 )}
                                 {menuMessage.isMine && (
-                                    <TouchableOpacity 
-                                        style={{ flexDirection: "row", alignItems: "center", padding: 16, borderBottomWidth: 1, borderBottomColor: colors.borderLight }} 
+                                    <TouchableOpacity
+                                        style={{ flexDirection: "row", alignItems: "center", padding: 16, borderBottomWidth: 1, borderBottomColor: colors.borderLight }}
                                         onPress={function () { var idToDelete = menuMessage.id; setMenuMessage(null); setTimeout(function () { confirmDelete(idToDelete); }, 200); }}
                                     >
                                         <Ionicons name="trash-outline" size={22} color={colors.danger} style={{ marginRight: 16 }} />
                                         <Text style={{ fontSize: 16, color: colors.danger, fontWeight: "500" }}>Delete</Text>
                                     </TouchableOpacity>
                                 )}
-                                <TouchableOpacity 
-                                    style={{ flexDirection: "row", alignItems: "center", padding: 16 }} 
+                                <TouchableOpacity
+                                    style={{ flexDirection: "row", alignItems: "center", padding: 16 }}
                                     onPress={function () { setMenuMessage(null); }}
                                 >
                                     <Ionicons name="close-outline" size={22} color={colors.textSecondary} style={{ marginRight: 16 }} />

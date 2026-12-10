@@ -2,6 +2,7 @@ import { Platform } from "react-native";
 import { fetch as expoFetch } from "expo/fetch";
 import { getItem, setItem, removeItem } from "../storage";
 
+
 var API_URL = "https://well-connect-web.vercel.app";
 
 var tokenStorage: string | null = null;
@@ -293,4 +294,18 @@ export async function kickCircleMember(circleId: string, memberId: string) {
     });
     if (!res.ok) throw new Error("Failed to remove member");
     return res.json();
+}
+
+export async function reactToDM(messageId: string, emoji: string, userId: string) {
+    return apiFetch(`/api/dm/${userId}/react`, {
+        method: "POST",
+        body: JSON.stringify({ messageId, emoji })
+    });
+}
+
+export async function reactToCircleMessage(circleId: string, messageId: string, emoji: string) {
+    return apiFetch(`/api/circles/${circleId}/messages/${messageId}/react`, {
+        method: "POST",
+        body: JSON.stringify({ emoji })
+    });
 }
