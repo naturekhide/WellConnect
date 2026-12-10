@@ -32,6 +32,7 @@ export async function GET(
         take: since ? 100 : 50,
         include: {
             user: { select: { id: true, name: true, username: true } },
+            reactions: true,
             replyTo: {
                 select: {
                     id: true,
@@ -45,6 +46,15 @@ export async function GET(
 
     return NextResponse.json({
         messages: messages.map(function (m) {
+            // 👇 Group reactions
+            var reactionCounts: any = {};
+            (m.reactions || []).forEach(function (r) {
+                reactionCounts[r.emoji] = (reactionCounts[r.emoji] || 0) + 1;
+            });
+            var groupedReactions = Object.keys(reactionCounts).map(function (emoji) {
+                return { emoji: emoji, count: reactionCounts[emoji] };
+            });
+
             return {
                 id: m.id,
                 content: m.content,
@@ -55,7 +65,8 @@ export async function GET(
                     id: m.replyTo.id,
                     content: m.replyTo.deletedAt ? "This message was deleted" : m.replyTo.content,
                     senderName: m.replyTo.deletedAt ? "Deleted Message" : (m.replyTo.user?.name || "User")
-                } : null
+                } : null,
+                reactions: groupedReactions // 👈 Included here
             };
         }),
     });
