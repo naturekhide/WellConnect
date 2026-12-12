@@ -309,3 +309,10 @@ export async function reactToCircleMessage(circleId: string, messageId: string, 
         body: JSON.stringify({ emoji })
     });
 }
+
+export async function reportContent(data: { postId?: string, circleId?: string, messageId?: string, reason: string }) {
+    return apiFetch("/api/reports", {
+        method: "POST",
+        body: JSON.stringify(data)
+    });
+}

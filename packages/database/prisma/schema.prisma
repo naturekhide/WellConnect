@@ -51,6 +51,7 @@ model User {
   directMessagesReceived DirectMessage[] @relation("DMReceived")
   blocksGiven     Block[]  @relation("Blocker")
   BlocksReceived  Block[]  @relation("Blocked")
+  reportsMade     Report[]
 }
 
 model MoodEntry {
@@ -185,6 +186,7 @@ model FeedPost {
 
   reactions  FeedReaction[]
   replies    FeedReply[]
+  reports    Report[]
 
   @@index([createdAt])
   @@index([circleId])
@@ -239,6 +241,7 @@ model Circle {
 
   members     CircleMember[]
   posts       FeedPost[]
+  reports     Report[]
   messages    CircleMessage[]
 
   @@index([createdAt])
@@ -273,6 +276,7 @@ model CircleMessage {
   deletedAt DateTime?
 
   reactions MessageReaction[]
+  reports   Report[]
 
   createdAt DateTime @default(now())
 
@@ -364,5 +368,26 @@ model AdminLog {
   details   String?  // e.g., "Changed role to ADMIN"
   createdAt DateTime @default(now())
 
+  @@index([createdAt])
+}
+
+model Report {
+  id          String   @id @default(cuid())
+  reporterId  String
+  reporter    User     @relation(fields: [reporterId], references: [id], onDelete: Cascade)
+  
+  // What is being reported? (Only one will be filled at a time)
+  postId      String?
+  post        FeedPost? @relation(fields: [postId], references: [id], onDelete: Cascade)
+  circleId    String?
+  circle      Circle?   @relation(fields: [circleId], references: [id], onDelete: Cascade)
+  messageId   String?
+  message     CircleMessage? @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  
+  reason      String   // e.g., "Spam", "Harassment", "Hate Speech", "Other"
+  status      String   @default("PENDING") // PENDING, RESOLVED, DISMISSED
+  createdAt   DateTime @default(now())
+
+  @@index([status])
   @@index([createdAt])
 }

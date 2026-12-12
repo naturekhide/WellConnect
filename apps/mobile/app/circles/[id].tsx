@@ -39,11 +39,13 @@ import {
     updateCircle,
     kickCircleMember,
     getAuthToken,
-    reactToCircleMessage
+    reactToCircleMessage,
+    reportContent
 } from "../../src/api/client";
 import { useColors, spacing, radius } from "../../src/theme";
 import AudioMessage from "../../components/AudioMessage";
 import VoiceNoteButton from "../../components/VoiceNoteButton";
+
 
 var REACTIONS = [
     { type: "hug", emoji: "🤗" },
@@ -568,6 +570,9 @@ function CircleFeed({ circleId, colors }: any) {
     var [posting, setPosting] = useState(false);
     var [lightboxImage, setLightboxImage] = useState<string | null>(null);
 
+    var [menuPost, setMenuPost] = useState<any>(null);
+    var [reportPost, setReportPost] = useState<any>(null);
+
     useEffect(function () { load(); }, []);
 
     var load = async function () {
@@ -621,12 +626,22 @@ function CircleFeed({ circleId, colors }: any) {
         setPosting(false);
     };
 
-
     var handleReact = async function (postId: string, type: string) {
         try {
             var res = await reactToPost(postId, type);
             setPosts(posts.map(function (p: any) { return p.id === postId ? { ...p, reactions: res.reactions, myReaction: res.myReaction } : p; }));
         } catch (e) { }
+    };
+
+    var submitReport = async function (reason: string) {
+        if (!reportPost) return;
+        try {
+            await reportContent({ postId: reportPost.id, reason: reason });
+            Alert.alert("Reported", "Thank you. Our moderators will review this post.");
+            setReportPost(null);
+        } catch (e) {
+            Alert.alert("Error", "Failed to submit report.");
+        }
     };
 
     if (loading) return <ActivityIndicator style={{ marginTop: spacing.xl }} color={colors.primary} />;
@@ -676,10 +691,16 @@ function CircleFeed({ circleId, colors }: any) {
                                     <Text style={{ fontSize: 15, fontWeight: "700", color: post.anonymous ? colors.textSecondary : "#fff" }}>{post.anonymous ? "🎭" : (post.author?.name?.charAt(0) || "U")}</Text>
                                 </View>
                                 <View style={{ flex: 1, minWidth: 0 }}>
-                                    <Text style={[styles.postName, { color: colors.textPrimary }]}>
-                                        {post.anonymous ? "Anonymous" : post.author?.name || "User"}
-                                        <Text style={{ fontWeight: "400", color: colors.textTertiary }}>{" · " + timeAgo(post.createdAt)}</Text>
-                                    </Text>
+                                    <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start" }}>
+                                        <Text style={[styles.postName, { color: colors.textPrimary }]}>
+                                            {post.anonymous ? "Anonymous" : post.author?.name || "User"}
+                                            <Text style={{ fontWeight: "400", color: colors.textTertiary }}>{" · " + timeAgo(post.createdAt)}</Text>
+                                        </Text>
+                                        <TouchableOpacity onPress={function () { setMenuPost(post); }}>
+                                            <Text style={{ color: colors.textTertiary, fontSize: 20, fontWeight: "bold", paddingHorizontal: 4 }}>···</Text>
+                                        </TouchableOpacity>
+                                    </View>
+
                                     {post.content ? <Text style={[styles.postText, { color: colors.textPrimary }]}>{post.content}</Text> : null}
 
                                     {post.imageUrls && post.imageUrls.length > 0 && (
@@ -728,11 +749,7 @@ function CircleFeed({ circleId, colors }: any) {
                     onPress={function () { setLightboxImage(null); }}
                 >
                     {lightboxImage && (
-                        <Image
-                            source={{ uri: lightboxImage }}
-                            style={{ width: "100%", height: "80%" }}
-                            resizeMode="contain"
-                        />
+                        <Image source={{ uri: lightboxImage }} style={{ width: "100%", height: "80%" }} resizeMode="contain" />
                     )}
                     <TouchableOpacity
                         style={{ position: "absolute", top: 60, right: 20, padding: 10 }}
@@ -742,10 +759,54 @@ function CircleFeed({ circleId, colors }: any) {
                     </TouchableOpacity>
                 </TouchableOpacity>
             </Modal>
+
+            <Modal visible={menuPost !== null} transparent animationType="fade" onRequestClose={function () { setMenuPost(null); }}>
+                <TouchableOpacity style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.5)", justifyContent: "flex-end" }} activeOpacity={1} onPress={function () { setMenuPost(null); }}>
+                    <View style={{ backgroundColor: colors.surface, borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingBottom: 40, paddingTop: 8 }}>
+                        <TouchableOpacity
+                            style={{ flexDirection: "row", alignItems: "center", padding: 16 }}
+                            onPress={function () { setReportPost(menuPost); setMenuPost(null); }}
+                        >
+                            <Ionicons name="flag-outline" size={22} color={colors.danger} style={{ marginRight: 16 }} />
+                            <Text style={{ fontSize: 16, color: colors.danger, fontWeight: "500" }}>Report Post</Text>
+                        </TouchableOpacity>
+                        <TouchableOpacity
+                            style={{ flexDirection: "row", alignItems: "center", padding: 16 }}
+                            onPress={function () { setMenuPost(null); }}
+                        >
+                            <Ionicons name="close-outline" size={22} color={colors.textSecondary} style={{ marginRight: 16 }} />
+                            <Text style={{ fontSize: 16, color: colors.textSecondary, fontWeight: "500" }}>Cancel</Text>
+                        </TouchableOpacity>
+                    </View>
+                </TouchableOpacity>
+            </Modal>
+
+            <Modal visible={reportPost !== null} transparent animationType="fade" onRequestClose={function () { setReportPost(null); }}>
+                <View style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.6)", justifyContent: "center", alignItems: "center" }}>
+                    <View style={{ backgroundColor: colors.surface, width: 320, borderRadius: 16, padding: 24 }}>
+                        <Text style={{ color: colors.textPrimary, fontSize: 18, fontWeight: "bold", marginBottom: 16 }}>Why are you reporting this post?</Text>
+
+                        {["Spam", "Harassment", "Hate Speech", "Misinformation", "Other"].map(function (reason) {
+                            return (
+                                <TouchableOpacity
+                                    key={reason}
+                                    onPress={function () { submitReport(reason); }}
+                                    style={{ paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: colors.borderLight }}
+                                >
+                                    <Text style={{ color: colors.textPrimary, fontSize: 16 }}>{reason}</Text>
+                                </TouchableOpacity>
+                            );
+                        })}
+
+                        <TouchableOpacity onPress={function () { setReportPost(null); }} style={{ marginTop: 16, padding: 12, alignItems: "center" }}>
+                            <Text style={{ color: colors.textSecondary, fontWeight: "600" }}>Cancel</Text>
+                        </TouchableOpacity>
+                    </View>
+                </View>
+            </Modal>
         </View>
     );
 }
-
 function CircleChat({ circleId, colors }: any) {
     var insets = useSafeAreaInsets();
     var [messages, setMessages] = useState<any[]>([]);
