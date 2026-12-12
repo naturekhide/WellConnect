@@ -37,6 +37,15 @@ export default async function DashboardLayout({
                     <Link href="/circles" className="block px-4 py-3 rounded-lg hover:bg-slate-800 transition-colors">
                         🟢 Circles
                     </Link>
+                    <Link href="/posts" className="block px-4 py-3 rounded-lg hover:bg-slate-800 transition-colors">
+                        📝 Content Moderation
+                    </Link>
+                    <Link href="/reports" className="block px-4 py-3 rounded-lg hover:bg-slate-800 transition-colors">
+                        🚩 Reports
+                    </Link>
+                    <Link href="/circles" className="block px-4 py-3 rounded-lg hover:bg-slate-800 transition-colors">
+                        🟢 Circles
+                    </Link>
                 </nav>
                 <div className="p-4 border-t border-slate-800">
                     <a href="/api/logout" className="text-sm text-red-400 hover:text-red-300">

@@ -10,14 +10,36 @@ export async function GET() {
             orderBy: { createdAt: "desc" },
             include: {
                 reporter: { select: { name: true, username: true } },
-                post: { select: { content: true, imageUrls: true } },
-                circle: { select: { name: true } },
-                message: { select: { content: true } }
+                post: { select: { id: true, content: true, imageUrls: true } },
+                circle: { select: { id: true, name: true } },
+                message: { select: { id: true, content: true } }
             }
         });
-
         return NextResponse.json({ reports });
     } catch (error) {
         return NextResponse.json({ error: "Failed to fetch reports" }, { status: 500 });
+    }
+}
+
+// 👇 For resolving reports (Delete post or Dismiss)
+export async function PATCH(request: Request) {
+    try {
+        const { reportId, action } = await request.json();
+
+        if (action === "dismiss") {
+            await prisma.report.update({
+                where: { id: reportId },
+                data: { status: "DISMISSED" }
+            });
+        } else if (action === "resolve") {
+            await prisma.report.update({
+                where: { id: reportId },
+                data: { status: "RESOLVED" }
+            });
+        }
+
+        return NextResponse.json({ success: true });
+    } catch (error) {
+        return NextResponse.json({ error: "Failed to resolve report" }, { status: 500 });
     }
 }
