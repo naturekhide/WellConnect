@@ -38,6 +38,7 @@ model User {
   notifications  Notification[]
   feedPosts      FeedPost[]     @relation("FeedAuthor")
   feedReactions  FeedReaction[]
+  messageReactions MessageReaction[]
   feedReplies    FeedReply[]
   links          ProfileLink[]
   following      Follow[]        @relation("Following")
@@ -316,6 +317,8 @@ model MessageReaction {
   userId    String
   emoji     String
   createdAt DateTime @default(now())
+
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   // For DMs
   directMessageId String?
