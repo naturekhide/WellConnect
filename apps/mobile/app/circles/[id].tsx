@@ -813,10 +813,15 @@ function CircleChat({ circleId, colors }: any) {
     var handleReaction = async function (msgId: string, emoji: string) {
         setMenuMessage(null);
         try {
+            // Add a console.log here so we know the button is pressed
+            console.log("Reacting to", msgId, "with", emoji);
+
             await reactToCircleMessage(circleId, msgId, emoji);
             loadInitial();
         } catch (e) {
+            // Catch the error and alert us
             Alert.alert("Error", "Could not react to message");
+            console.log("Reaction Error:", e);
         }
     };
 
