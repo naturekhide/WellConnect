@@ -126,11 +126,31 @@ function SwipeableMessage({ m, colors, onReply, onLongPress }: any) {
                         </Text>
                     </View>
                 </TouchableOpacity>
+
+                {/* 👇 REACTION RENDERING BLOCK */}
+                {m.reactions && m.reactions.length > 0 && (
+                    <View style={{
+                        flexDirection: "row",
+                        gap: 4,
+                        marginTop: 4,
+                        alignSelf: isMine ? "flex-end" : "flex-start",
+                        paddingRight: isMine ? 8 : 0,
+                        paddingLeft: isMine ? 0 : 8
+                    }}>
+                        {m.reactions.map(function (r: any, i: number) {
+                            return (
+                                <View key={i} style={{ backgroundColor: colors.surface, borderRadius: 12, paddingHorizontal: 6, paddingVertical: 2, flexDirection: "row", alignItems: "center", gap: 2, borderWidth: 1, borderColor: colors.border }}>
+                                    <Text style={{ fontSize: 12 }}>{r.emoji}</Text>
+                                    <Text style={{ fontSize: 10, color: colors.textSecondary }}>{r.count}</Text>
+                                </View>
+                            );
+                        })}
+                    </View>
+                )}
             </Animated.View>
         </View>
     );
 }
-
 export default function CircleDetailScreen() {
     var router = useRouter();
     var params = useLocalSearchParams();
@@ -741,46 +761,57 @@ function CircleChat({ circleId, colors }: any) {
     useEffect(function () {
         loadInitial();
 
-        var token = getAuthToken();
-        var es = new EventSource(`https://well-connect-web.vercel.app/api/circles/${circleId}/messages/stream`, {
-            headers: {
-                Authorization: `Bearer ${token}`,
-            },
-        } as any);
+        var es: any;
 
-        es.addEventListener("message", (event: any) => {
-            if (event.data) {
-                try {
-                    var newMessages = JSON.parse(event.data);
+        function connect() {
+            var token = getAuthToken();
+            es = new EventSource(`https://well-connect-web.vercel.app/api/circles/${circleId}/messages/stream`, {
+                headers: {
+                    Authorization: `Bearer ${token}`,
+                },
+            } as any);
 
-                    setMessages((prev) => {
-                        var uniqueNew = newMessages.filter((nm: any) => !prev.some((pm: any) => pm.id === nm.id));
+            es.addEventListener("message", (event: any) => {
+                if (event.data) {
+                    try {
+                        var newMessages = JSON.parse(event.data);
 
-                        var formattedNew = uniqueNew.map((m: any) => ({
-                            id: m.id,
-                            content: m.content,
-                            createdAt: m.createdAt,
-                            isMine: m.isMine,
-                            user: m.user,
-                            replyTo: null,
-                            reactions: []
-                        }));
+                        setMessages((prev) => {
+                            var uniqueNew = newMessages.filter((nm: any) => !prev.some((pm: any) => pm.id === nm.id));
 
-                        var updated = [...prev, ...formattedNew];
-                        messagesRef.current = updated;
+                            var formattedNew = uniqueNew.map((m: any) => ({
+                                id: m.id,
+                                content: m.content,
+                                createdAt: m.createdAt,
+                                isMine: m.isMine,
+                                user: m.user,
+                                replyTo: null,
+                                reactions: []
+                            }));
 
-                        setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 100);
+                            var updated = [...prev, ...formattedNew];
+                            messagesRef.current = updated;
 
-                        return updated;
-                    });
-                } catch (e) {
-                    console.error("Failed to parse SSE data", e);
+                            setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 100);
+
+                            return updated;
+                        });
+                    } catch (e) {
+                        console.error("Failed to parse SSE data", e);
+                    }
                 }
-            }
-        });
+            });
+
+            // 👇 RECONNECT ON TIMEOUT
+            es.addEventListener("close", () => {
+                setTimeout(connect, 1000); // Wait 1 second, reconnect
+            });
+        }
+
+        connect();
 
         return function () {
-            es.close();
+            if (es) es.close();
         };
     }, [circleId]);
 
