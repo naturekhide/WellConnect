@@ -273,6 +273,7 @@ model CircleMessage {
   replyTo   CircleMessage?  @relation("CircleReply", fields: [replyToId], references: [id], onDelete: SetNull)
   replies   CircleMessage[] @relation("CircleReply")
   deletedAt DateTime?
+  sentiment String? @default("neutral")
 
   reactions MessageReaction[]
   reports   Report[]

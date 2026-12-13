@@ -6,6 +6,23 @@ import Sentiment from "sentiment";
 export const dynamic = "force-dynamic";
 var sentiment = new Sentiment();
 
+// 👇 FUTURE AI INTEGRATION
+// When your FastAPI service is live, uncomment this and use it instead of 'sentiment.analyze'
+/*
+async function analyzeWithAI(text: string) {
+    try {
+        const res = await fetch(`${process.env.AI_SERVICE_URL}/analyze/emotion`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ text }),
+        });
+        return await res.json();
+    } catch (e) {
+        return { dominant: "neutral", sentiment: "neutral" };
+    }
+}
+*/
+
 export async function GET(request: NextRequest) {
     var userIdOrNull = await getCurrentUserId(request);
     if (!userIdOrNull) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -31,16 +48,28 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({ error: "Content required" }, { status: 400 });
     }
 
+    // ─── 1. RUN SENTIMENT ANALYSIS ───
+    var analysis = sentiment.analyze(content);
+
+    // Map the sentiment score to a string for the mobile app
+    var sentimentLabel = "neutral";
+    if (analysis.score > 0) sentimentLabel = "positive";
+    else if (analysis.score < 0) sentimentLabel = "low";
+
+    // 👇 When AI is ready, use this instead:
+    // var aiData = await analyzeWithAI(content);
+    // sentimentLabel = aiData.sentiment; // "positive", "low", or "neutral"
+
+    // ─── 2. SAVE ENTRY ───
     var journal = await prisma.journalEntry.create({
         data: {
             content: content.trim(),
             userId: userId,
+            sentiment: sentimentLabel, // 👈 Save to database
         },
     });
 
-    // ─── AI REFLECTION BOT (PRIVATE WHISPER) ───
-    var analysis = sentiment.analyze(content);
-
+    // ─── 3. GENTLE CHECK-IN (if negative) ───
     if (analysis.score <= -1) {
         var recentNotif = await prisma.notification.findFirst({
             where: {
@@ -62,7 +91,6 @@ export async function POST(request: NextRequest) {
             });
         }
     }
-    // ──────────────────────────────────────────
 
     return NextResponse.json(journal);
 }

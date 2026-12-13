@@ -14,7 +14,6 @@ export default function JournalScreen() {
     var [saving, setSaving] = useState(false);
     var [refreshing, setRefreshing] = useState(false);
 
-    // 👇 Action Sheet & Modal States
     var [menuEntry, setMenuEntry] = useState<any>(null);
     var [isEditing, setIsEditing] = useState(false);
     var [editText, setEditText] = useState("");
@@ -81,6 +80,7 @@ export default function JournalScreen() {
         }
     };
 
+    // 👇 UPDATED to use the sentiment values from the backend
     var getSentimentEmoji = function (sentiment: string | null) {
         if (sentiment === "positive") return "🟢";
         if (sentiment === "low") return "🟠";
@@ -158,12 +158,8 @@ export default function JournalScreen() {
                 )}
             </ScrollView>
 
-            {/* 👇 ACTION SHEET MODAL (With Keyboard Avoiding View) */}
             <Modal visible={menuEntry !== null && entryToDelete === null} transparent animationType="fade">
-                <KeyboardAvoidingView
-                    style={{ flex: 1 }}
-                    behavior={Platform.OS === "ios" ? "padding" : "height"}
-                >
+                <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : "height"}>
                     <TouchableOpacity style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.5)", justifyContent: "flex-end" }} activeOpacity={1} onPress={() => { setMenuEntry(null); setIsEditing(false); }}>
                         <View style={{ backgroundColor: colors.surface, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 24, paddingBottom: Math.max(insets.bottom, 40) }}>
                             {isEditing ? (
@@ -198,7 +194,6 @@ export default function JournalScreen() {
                 </KeyboardAvoidingView>
             </Modal>
 
-            {/* 👇 DELETE CONFIRMATION MODAL */}
             <Modal visible={entryToDelete !== null} transparent animationType="fade">
                 <View style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.5)", justifyContent: "center", alignItems: "center" }}>
                     <View style={{ backgroundColor: colors.surface, width: 300, borderRadius: 16, padding: 24, alignItems: "center" }}>

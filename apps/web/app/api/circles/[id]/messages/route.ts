@@ -1,13 +1,16 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUserId } from "@/lib/get-user";
+import Sentiment from "sentiment";
 
 export const dynamic = "force-dynamic";
+var sentiment = new Sentiment();
 
 export async function GET(
     request: NextRequest,
     { params }: { params: { id: string } }
 ) {
+    // ... (Keep your existing GET function exactly as it is)
     var userIdOrNull = await getCurrentUserId(request);
     if (!userIdOrNull) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     var userId: string = userIdOrNull;
@@ -58,6 +61,7 @@ export async function GET(
                 id: m.id,
                 content: m.content,
                 createdAt: m.createdAt,
+                sentiment: m.sentiment, // 👈 Return sentiment
                 user: m.user,
                 isMine: m.userId === userId,
                 replyTo: m.replyTo ? {
@@ -71,53 +75,62 @@ export async function GET(
     });
 }
 
-    export async function POST(
-        request: NextRequest,
-        { params }: { params: { id: string } }
-    ) {
-        var userIdOrNull = await getCurrentUserId(request);
-        if (!userIdOrNull) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-        var userId: string = userIdOrNull;
+export async function POST(
+    request: NextRequest,
+    { params }: { params: { id: string } }
+) {
+    var userIdOrNull = await getCurrentUserId(request);
+    if (!userIdOrNull) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    var userId: string = userIdOrNull;
 
-        var membership = await prisma.circleMember.findUnique({
-            where: { circleId_userId: { circleId: params.id, userId: userId } },
-        });
+    var membership = await prisma.circleMember.findUnique({
+        where: { circleId_userId: { circleId: params.id, userId: userId } },
+    });
 
-        if (!membership || membership.status !== "approved") {
-            return NextResponse.json({ error: "Not a member" }, { status: 403 });
-        }
+    if (!membership || membership.status !== "approved") {
+        return NextResponse.json({ error: "Not a member" }, { status: 403 });
+    }
 
-        var body = await request.json();
-        var { content, replyToId } = body;
+    var body = await request.json();
+    var { content, replyToId } = body;
 
-        if (!content || content.trim().length === 0) {
-            return NextResponse.json({ error: "Content required" }, { status: 400 });
-        }
+    if (!content || content.trim().length === 0) {
+        return NextResponse.json({ error: "Content required" }, { status: 400 });
+    }
 
-        var msg = await prisma.circleMessage.create({
-            data: {
-                circleId: params.id,
-                userId: userId,
-                content: content.trim(),
-                replyToId: replyToId || null,
-            },
-            include: {
-                user: { select: { id: true, name: true, username: true } },
-                replyTo: {
-                    select: {
-                        id: true,
-                        content: true,
-                        deletedAt: true,
-                        user: { select: { name: true } }
-                    }
+    // ─── 1. RUN SENTIMENT ANALYSIS ───
+    var analysis = sentiment.analyze(content);
+    var sentimentLabel = "neutral";
+    if (analysis.score > 0) sentimentLabel = "positive";
+    else if (analysis.score < 0) sentimentLabel = "low";
+
+    // ─── 2. SAVE MESSAGE ───
+    var msg = await prisma.circleMessage.create({
+        data: {
+            circleId: params.id,
+            userId: userId,
+            content: content.trim(),
+            replyToId: replyToId || null,
+            sentiment: sentimentLabel, // 👈 Save the sentiment (Requires schema update)
+        },
+        include: {
+            user: { select: { id: true, name: true, username: true } },
+            replyTo: {
+                select: {
+                    id: true,
+                    content: true,
+                    deletedAt: true,
+                    user: { select: { name: true } }
                 }
-            },
-        });
+            }
+        },
+    });
 
     return NextResponse.json({
         id: msg.id,
         content: msg.content,
         createdAt: msg.createdAt,
+        sentiment: msg.sentiment, // 👈 Return sentiment
         user: msg.user,
         isMine: true,
         replyTo: msg.replyTo ? {

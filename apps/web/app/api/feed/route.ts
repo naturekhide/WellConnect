@@ -1,8 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUserId } from "@/lib/get-user";
+import Sentiment from "sentiment";
 
 export const dynamic = "force-dynamic";
+var sentiment = new Sentiment();
 
 // 🚨 Helper to safely parse and clean images
 function parseImages(imgStr: string | null) {
@@ -14,13 +16,13 @@ function parseImages(imgStr: string | null) {
         }
         return [parsed];
     } catch (e) {
-        // Fallback for completely broken strings (like missing brackets)
         var cleaned = imgStr.replace(/[\[\]"\\]/g, "").split(",");
         return cleaned.map((u) => u.trim()).filter((u) => u.startsWith("http"));
     }
 }
 
 export async function GET(request: NextRequest) {
+    // ... (Keep your existing GET function exactly as it is)
     var userIdOrNull = await getCurrentUserId(request);
     if (!userIdOrNull) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     var userId: string = userIdOrNull;
@@ -86,6 +88,7 @@ export async function GET(request: NextRequest) {
             imageUrls: parseImages(p.imageUrls),
             anonymous: p.anonymous,
             createdAt: p.createdAt,
+            sentiment: p.sentiment, // 👈 Now returning sentiment
             author: p.anonymous ? { id: "anonymous", name: "Anonymous", username: "anonymous" } : p.author,
             circleId: p.circleId,
             replyCount: p._count.replies,
@@ -130,7 +133,6 @@ export async function POST(request: NextRequest) {
 
     var imageUrlsString = "[]";
     if (Array.isArray(imageUrls) && imageUrls.length > 0) {
-        // 👇 CLEAN THE URLS before saving to prevent broken quotes
         var cleanedUrls = imageUrls.map(function (u: string) {
             return u.replace(/^["\\]+|["\\]+$/g, "").trim();
         }).filter(function (u: string) { return u.length > 0; });
@@ -138,6 +140,17 @@ export async function POST(request: NextRequest) {
         imageUrlsString = JSON.stringify(cleanedUrls);
     }
 
+    // ─── 1. RUN SENTIMENT ANALYSIS ───
+    var sentimentLabel = "neutral";
+    var analysis: any = { score: 0 };
+
+    if (content && content.trim().length > 0) {
+        analysis = sentiment.analyze(content);
+        if (analysis.score > 0) sentimentLabel = "positive";
+        else if (analysis.score < 0) sentimentLabel = "low";
+    }
+
+    // ─── 2. SAVE POST ───
     var post = await prisma.feedPost.create({
         data: {
             content: content ? content.trim() : "",
@@ -146,38 +159,30 @@ export async function POST(request: NextRequest) {
             circleId: circleId || null,
             authorId: userId,
             originalPostId: originalPostId || null,
+            sentiment: sentimentLabel, // 👈 Save the sentiment
         },
     });
 
-    if (content && content.trim().length > 0) {
-        try {
-            const Sentiment = (await import("sentiment")).default;
-            const sentiment = new Sentiment();
-            var analysis = sentiment.analyze(content);
+    // ─── 3. GENTLE CHECK-IN (if negative) ───
+    if (analysis.score <= -1) {
+        var recentNotif = await prisma.notification.findFirst({
+            where: {
+                userId: userId,
+                type: "system_support",
+                createdAt: { gte: new Date(Date.now() - 24 * 60 * 60 * 1000) },
+            },
+        });
 
-            if (analysis.score <= -1) {
-                var recentNotif = await prisma.notification.findFirst({
-                    where: {
-                        userId: userId,
-                        type: "system_support",
-                        createdAt: { gte: new Date(Date.now() - 24 * 60 * 60 * 1000) },
-                    },
-                });
-
-                if (!recentNotif) {
-                    await prisma.notification.create({
-                        data: {
-                            userId: userId,
-                            type: "system_support",
-                            title: "We hear you 🫂",
-                            body: "We noticed your recent post sounded a little heavy. We just want to remind you that you're not alone. Take a deep breath today.",
-                            isRead: false,
-                        }
-                    });
+        if (!recentNotif) {
+            await prisma.notification.create({
+                data: {
+                    userId: userId,
+                    type: "system_support",
+                    title: "We hear you 🫂",
+                    body: "We noticed your recent post sounded a little heavy. We just want to remind you that you're not alone. Take a deep breath today.",
+                    isRead: false,
                 }
-            }
-        } catch (aiError) {
-            console.error("AI Sentiment failed, but post saved:", aiError);
+            });
         }
     }
 
