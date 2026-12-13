@@ -22,7 +22,7 @@ function parseImages(imgStr: string | null) {
 }
 
 export async function GET(request: NextRequest) {
-    // ... (Keep your existing GET function exactly as it is)
+
     var userIdOrNull = await getCurrentUserId(request);
     if (!userIdOrNull) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     var userId: string = userIdOrNull;
@@ -136,11 +136,10 @@ export async function POST(request: NextRequest) {
         var cleanedUrls = imageUrls.map(function (u: string) {
             return u.replace(/^["\\]+|["\\]+$/g, "").trim();
         }).filter(function (u: string) { return u.length > 0; });
-
         imageUrlsString = JSON.stringify(cleanedUrls);
     }
 
-    // ─── 1. RUN SENTIMENT ANALYSIS ───
+    // 👇 SENTIMENT ANALYSIS
     var sentimentLabel = "neutral";
     var analysis: any = { score: 0 };
 
@@ -148,42 +147,37 @@ export async function POST(request: NextRequest) {
         analysis = sentiment.analyze(content);
         if (analysis.score > 0) sentimentLabel = "positive";
         else if (analysis.score < 0) sentimentLabel = "low";
+
+        // 👇 FORCE NEGATIVE SCORE FOR TESTING 
+        analysis.score = -5;
     }
 
-    // ─── 2. SAVE POST ───
+    // Create the post
     var post = await prisma.feedPost.create({
         data: {
             content: content ? content.trim() : "",
-            imageUrls: imageUrlsString,
+            imageUrls: imageUrlsString, // 👈 Now this will work
             anonymous: anonymous || false,
             circleId: circleId || null,
             authorId: userId,
             originalPostId: originalPostId || null,
-            sentiment: sentimentLabel, // 👈 Save the sentiment
+            sentiment: sentimentLabel,
         },
     });
 
-    // ─── 3. GENTLE CHECK-IN (if negative) ───
+    // 👇 CREATE NOTIFICATION
     if (analysis.score <= -1) {
-        var recentNotif = await prisma.notification.findFirst({
-            where: {
+        // var recentNotif = await prisma.notification.findFirst({ ... });
+
+        await prisma.notification.create({
+            data: {
                 userId: userId,
                 type: "system_support",
-                createdAt: { gte: new Date(Date.now() - 24 * 60 * 60 * 1000) },
-            },
+                title: "We hear you 🫂",
+                body: "We noticed your recent post sounded a little heavy. We just want to remind you that you're not alone.",
+                isRead: false,
+            }
         });
-
-        if (!recentNotif) {
-            await prisma.notification.create({
-                data: {
-                    userId: userId,
-                    type: "system_support",
-                    title: "We hear you 🫂",
-                    body: "We noticed your recent post sounded a little heavy. We just want to remind you that you're not alone. Take a deep breath today.",
-                    isRead: false,
-                }
-            });
-        }
     }
 
     return NextResponse.json(post);
