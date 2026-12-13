@@ -10,24 +10,15 @@ function getFriendlyBody(content: string) {
     if (!content) return "New notification";
     var lower = content.toLowerCase();
 
-    // 1. Check for Voice Notes
-    if (lower.startsWith("🎤 ")) {
-        return "🎤 Voice note";
-    }
-
-    // 2. Check for Images / Videos / Docs
+    if (lower.startsWith("🎤 ")) return "🎤 Voice note";
     if (lower.startsWith("http")) {
         if (lower.match(/\.(jpeg|jpg|gif|png|webp|heic)$/)) return "📷 Image";
         if (lower.match(/\.(mp4|mov|webm)$/)) return "🎥 Video";
         if (lower.match(/\.(pdf|doc|docx|xls|xlsx|csv)$/)) return "📄 Document";
-
-        // Catch Vercel Blob URLs
         if (lower.includes("blob.vercel-storage.com")) return "📎 Attachment";
-
         return "🔗 Link";
     }
 
-    // 3. Normal text (truncate if too long)
     if (content.length > 80) return content.substring(0, 77) + "...";
     return content;
 }
@@ -39,6 +30,9 @@ export default function NotificationsScreen() {
     var [unreadCount, setUnreadCount] = useState(0);
     var [loading, setLoading] = useState(true);
     var [refreshing, setRefreshing] = useState(false);
+
+    // 👇 NEW STATE: Track which notification is expanded
+    var [expandedId, setExpandedId] = useState<string | null>(null);
 
     useEffect(function () { loadNotifications(); }, []);
 
@@ -97,8 +91,10 @@ export default function NotificationsScreen() {
         } catch (e) { }
     };
 
+    // 👇 NEW LOGIC: Toggle expansion and mark as read
     var handleTap = function (n: any) {
         if (!n.isRead) markRead(n.id);
+        setExpandedId(expandedId === n.id ? null : n.id);
     };
 
     var getIcon = function (type: string) {
@@ -106,6 +102,7 @@ export default function NotificationsScreen() {
         if (type === "insight") return "💡";
         if (type === "streak") return "🔥";
         if (type === "goal") return "🎯";
+        if (type === "system_support") return "🫂";
         return "🔔";
     };
 
@@ -160,6 +157,8 @@ export default function NotificationsScreen() {
                     </View>
                 ) : (
                     notifications.map(function (n: any) {
+                        var isExpanded = expandedId === n.id;
+
                         return (
                             <TouchableOpacity
                                 key={n.id}
@@ -177,9 +176,21 @@ export default function NotificationsScreen() {
                                         <Text style={[styles.cardTitle, { color: colors.textPrimary }]}>{n.title}</Text>
                                         {!n.isRead && <View style={[styles.dot, { backgroundColor: colors.primary }]} />}
                                     </View>
-                                    {/* 👇 APPLIED THE HELPER HERE */}
-                                    <Text style={[styles.cardBody, { color: colors.textSecondary }]}>{getFriendlyBody(n.body)}</Text>
-                                    <Text style={[styles.cardTime, { color: colors.textTertiary }]}>{timeAgo(n.createdAt)}</Text>
+
+                                    {/* 👇 BODY EXPANDS IF TAPPED */}
+                                    <Text
+                                        style={[styles.cardBody, { color: colors.textSecondary }]}
+                                        numberOfLines={isExpanded ? undefined : 2}
+                                    >
+                                        {n.body}
+                                    </Text>
+
+                                    <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginTop: spacing.xs }}>
+                                        <Text style={[styles.cardTime, { color: colors.textTertiary }]}>{timeAgo(n.createdAt)}</Text>
+                                        <Text style={[styles.expandHint, { color: colors.primary }]}>
+                                            {isExpanded ? "Show less" : "Read more"}
+                                        </Text>
+                                    </View>
                                 </View>
                             </TouchableOpacity>
                         );
@@ -232,5 +243,6 @@ var styles = StyleSheet.create({
     cardTitle: { fontSize: 14, fontWeight: "600", flex: 1 },
     dot: { width: 8, height: 8, borderRadius: 4 },
     cardBody: { fontSize: 13, lineHeight: 19 },
-    cardTime: { fontSize: 11, marginTop: spacing.xs },
+    cardTime: { fontSize: 11 },
+    expandHint: { fontSize: 11, fontWeight: "600" },
 });
