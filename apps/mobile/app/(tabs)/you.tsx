@@ -128,13 +128,10 @@ export default function YouScreen() {
         setDownloadingPdf(true);
         try {
             var fileUri = FileSystem.documentDirectory + "wellconnect-report.pdf";
-
-            // 👇 FIXED: Fetch the token and pass it in headers
             var token = getAuthToken();
             var res = await FileSystem.downloadAsync(`${API_URL}/api/users/export-pdf`, fileUri, {
                 headers: token ? { Authorization: `Bearer ${token}` } : {}
             });
-
             if (res.status === 200) {
                 await Sharing.shareAsync(res.uri);
             } else {
@@ -150,13 +147,10 @@ export default function YouScreen() {
         setDownloadingJson(true);
         try {
             var fileUri = FileSystem.documentDirectory + "wellconnect-data.json";
-
-            // 👇 FIXED: Fetch the token and pass it in headers
             var token = getAuthToken();
             var res = await FileSystem.downloadAsync(`${API_URL}/api/users/export`, fileUri, {
                 headers: token ? { Authorization: `Bearer ${token}` } : {}
             });
-
             if (res.status === 200) {
                 await Sharing.shareAsync(res.uri);
             } else {
@@ -180,13 +174,11 @@ export default function YouScreen() {
                     onPress: async function () {
                         setDeleting(true);
                         try {
-                            // 👇 FIXED: Fetch the token and pass it in headers
                             var token = getAuthToken();
                             var res = await fetch(`${API_URL}/api/users/delete`, {
                                 method: "DELETE",
                                 headers: token ? { Authorization: `Bearer ${token}` } : {}
                             });
-
                             if (res.ok) {
                                 await logout();
                                 router.replace("/auth/login");
@@ -320,6 +312,25 @@ export default function YouScreen() {
                 {/* ACCOUNT SECTION */}
                 <Text style={[styles.sectionTitle, { color: colors.textSecondary }]}>Account</Text>
                 <View style={[styles.menu, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+
+                    {/* 👇 NEW: ACHIEVEMENTS */}
+                    <TouchableOpacity style={[styles.menuItem, { borderBottomColor: colors.borderLight }]} onPress={function () { router.push("/achievements"); }}>
+                        <Text style={styles.menuIcon}>🏆</Text>
+                        <View style={styles.menuContent}>
+                            <Text style={[styles.menuText, { color: colors.textPrimary }]}>Achievements</Text>
+                        </View>
+                        <Text style={[styles.menuArrow, { color: colors.textTertiary }]}>›</Text>
+                    </TouchableOpacity>
+
+                    {/* 👇 NEW: NOTIFICATIONS */}
+                    <TouchableOpacity style={[styles.menuItem, { borderBottomColor: colors.borderLight }]} onPress={function () { router.push("/notifications"); }}>
+                        <Text style={styles.menuIcon}>🔔</Text>
+                        <View style={styles.menuContent}>
+                            <Text style={[styles.menuText, { color: colors.textPrimary }]}>Notifications</Text>
+                        </View>
+                        <Text style={[styles.menuArrow, { color: colors.textTertiary }]}>›</Text>
+                    </TouchableOpacity>
+
                     <TouchableOpacity style={[styles.menuItem, { borderBottomColor: colors.borderLight }]} onPress={handleDownloadJson} disabled={downloadingJson}>
                         <Text style={styles.menuIcon}>📥</Text>
                         <View style={styles.menuContent}>
@@ -336,7 +347,6 @@ export default function YouScreen() {
                         {downloadingPdf ? <ActivityIndicator size="small" color={colors.primary} /> : <Text style={[styles.menuArrow, { color: colors.textTertiary }]}>›</Text>}
                     </TouchableOpacity>
 
-                    {/* 👇 ADDED PRIVACY POLICY ROW */}
                     <TouchableOpacity style={[styles.menuItem, { borderBottomColor: colors.borderLight }]} onPress={function () { router.push("/privacy"); }}>
                         <Text style={styles.menuIcon}>🔒</Text>
                         <View style={styles.menuContent}>
@@ -345,12 +355,21 @@ export default function YouScreen() {
                         <Text style={[styles.menuArrow, { color: colors.textTertiary }]}>›</Text>
                     </TouchableOpacity>
 
-                    <TouchableOpacity style={[styles.menuItem, styles.lastMenuItem]} onPress={function () { router.push("/settings"); }}>
+                    <TouchableOpacity style={[styles.menuItem, { borderBottomColor: colors.borderLight }]} onPress={function () { router.push("/settings"); }}>
                         <Text style={styles.menuIcon}>⚙️</Text>
                         <View style={styles.menuContent}>
                             <Text style={[styles.menuText, { color: colors.textPrimary }]}>Settings</Text>
                         </View>
                         <Text style={[styles.menuArrow, { color: colors.textTertiary }]}>›</Text>
+                    </TouchableOpacity>
+
+                    {/* 👇 NEW: DELETE ACCOUNT */}
+                    <TouchableOpacity style={[styles.menuItem, styles.lastMenuItem]} onPress={handleDeleteAccount} disabled={deleting}>
+                        <Text style={styles.menuIcon}>🗑️</Text>
+                        <View style={styles.menuContent}>
+                            <Text style={[styles.menuText, { color: colors.danger }]}>{deleting ? "Deleting..." : "Delete Account"}</Text>
+                        </View>
+                        {deleting && <ActivityIndicator size="small" color={colors.danger} />}
                     </TouchableOpacity>
                 </View>
 
