@@ -1,15 +1,21 @@
 from transformers import pipeline
 
-emotion_analyzer = pipeline(
-    "text-classification",
-    model="bhadresh-savani/distilbert-base-uncased-emotion",
-    top_k=None,
-    max_length=512,
-    truncation=True,
-)
+emotion_analyzer = None
 
 
 def analyze_emotion(text: str) -> dict:
+    global emotion_analyzer
+
+    # 👇 Lazy load the model
+    if emotion_analyzer is None:
+        emotion_analyzer = pipeline(
+            "text-classification",
+            model="j-hartmann/emotion-english-distilroberta-base",
+            top_k=None,
+            max_length=512,
+            truncation=True,
+        )
+
     if not text or len(text.strip()) < 3:
         return {"dominant": "neutral", "scores": {}}
 

@@ -1,18 +1,24 @@
 from transformers import pipeline
 
-sentiment_analyzer = pipeline(
-    "text-classification",
-    model="SamLowe/roberta-base-go_emotions",
-    top_k=None,
-    max_length=512,
-    truncation=True,
-)
+sentiment_analyzer = None
 
 POSITIVE = ["joy", "love", "gratitude", "approval", "admiration", "optimism", "relief", "pride", "excitement", "amusement", "caring"]
 LOW = ["sadness", "grief", "fear", "anger", "disappointment", "disapproval", "nervousness", "remorse", "embarrassment", "confusion", "annoyance", "disgust"]
 
 
 def analyze_sentiment(text: str) -> dict:
+    global sentiment_analyzer
+
+    # 👇 Lazy load the model (only when first needed)
+    if sentiment_analyzer is None:
+        sentiment_analyzer = pipeline(
+            "text-classification",
+            model="j-hartmann/emotion-english-distilroberta-base",
+            top_k=None,
+            max_length=512,
+            truncation=True,
+        )
+
     if not text or len(text.strip()) < 3:
         return {"sentiment": "neutral", "label": "neutral", "confidence": 0.5}
 
