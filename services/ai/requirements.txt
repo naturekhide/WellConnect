@@ -1,6 +1,9 @@
 fastapi
 uvicorn
+onnxruntime
 transformers
-torch
+tokenizers
+numpy
 pydantic
 python-dotenv
+huggingface-hub
