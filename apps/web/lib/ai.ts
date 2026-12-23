@@ -4,11 +4,16 @@ export async function classifySentiment(text: string): Promise<{
   sentiment: "positive" | "low" | "neutral";
   confidence: number;
 }> {
-  try {
+    try {
+
+        var controller = new AbortController();
+        var timeoutId = setTimeout(() => controller.abort(), 10000);
+
     var res = await fetch(AI_SERVICE_URL + "/analyze/sentiment", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ text: text }),
+      signal: controller.signal, 
     });
 
     if (!res.ok) return fallbackSentiment(text);
