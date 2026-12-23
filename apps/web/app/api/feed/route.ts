@@ -1,10 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUserId } from "@/lib/get-user";
-import Sentiment from "sentiment";
+import { classifySentiment } from "@/lib/ai";
 
 export const dynamic = "force-dynamic";
-var sentiment = new Sentiment();
 
 // 🚨 Helper to safely parse and clean images
 function parseImages(imgStr: string | null) {
@@ -22,7 +21,6 @@ function parseImages(imgStr: string | null) {
 }
 
 export async function GET(request: NextRequest) {
-
     var userIdOrNull = await getCurrentUserId(request);
     if (!userIdOrNull) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     var userId: string = userIdOrNull;
@@ -88,7 +86,7 @@ export async function GET(request: NextRequest) {
             imageUrls: parseImages(p.imageUrls),
             anonymous: p.anonymous,
             createdAt: p.createdAt,
-            sentiment: p.sentiment, // 👈 Now returning sentiment
+            sentiment: p.sentiment,
             author: p.anonymous ? { id: "anonymous", name: "Anonymous", username: "anonymous" } : p.author,
             circleId: p.circleId,
             replyCount: p._count.replies,
@@ -139,24 +137,18 @@ export async function POST(request: NextRequest) {
         imageUrlsString = JSON.stringify(cleanedUrls);
     }
 
-    // 👇 SENTIMENT ANALYSIS
+    // ─── 1. AI SENTIMENT ANALYSIS ───
     var sentimentLabel = "neutral";
-    var analysis: any = { score: 0 };
-
     if (content && content.trim().length > 0) {
-        analysis = sentiment.analyze(content);
-        if (analysis.score > 0) sentimentLabel = "positive";
-        else if (analysis.score < 0) sentimentLabel = "low";
-
-        // 👇 FORCE NEGATIVE SCORE FOR TESTING 
-        analysis.score = -5;
+        var ai = await classifySentiment(content);
+        sentimentLabel = ai.sentiment; // "positive" | "low" | "neutral"
     }
 
-    // Create the post
+    // ─── 2. SAVE POST ───
     var post = await prisma.feedPost.create({
         data: {
             content: content ? content.trim() : "",
-            imageUrls: imageUrlsString, // 👈 Now this will work
+            imageUrls: imageUrlsString,
             anonymous: anonymous || false,
             circleId: circleId || null,
             authorId: userId,
@@ -165,19 +157,27 @@ export async function POST(request: NextRequest) {
         },
     });
 
-    // 👇 CREATE NOTIFICATION
-    if (analysis.score <= -1) {
-        // var recentNotif = await prisma.notification.findFirst({ ... });
-
-        await prisma.notification.create({
-            data: {
+    // ─── 3. SUPPORT NOTIFICATION (if low, once per 24h) ───
+    if (sentimentLabel === "low") {
+        var recentNotif = await prisma.notification.findFirst({
+            where: {
                 userId: userId,
                 type: "system_support",
-                title: "We hear you 🫂",
-                body: "We noticed your recent post sounded a little heavy. We just want to remind you that you're not alone.",
-                isRead: false,
-            }
+                createdAt: { gte: new Date(Date.now() - 24 * 60 * 60 * 1000) },
+            },
         });
+
+        if (!recentNotif) {
+            await prisma.notification.create({
+                data: {
+                    userId: userId,
+                    type: "system_support",
+                    title: "We hear you 🫂",
+                    body: "We noticed your recent post sounded a little heavy. We just want to remind you that you're not alone. Take a deep breath today.",
+                    isRead: false,
+                },
+            });
+        }
     }
 
     return NextResponse.json(post);

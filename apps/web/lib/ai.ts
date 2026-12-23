@@ -1,4 +1,4 @@
-var AI_SERVICE_URL = process.env.AI_SERVICE_URL || "http://127.0.0.1:8000";
+var AI_SERVICE_URL = process.env.AI_SERVICE_URL || "https://wellconnect-ai.onrender.com";
 
 export async function classifySentiment(text: string): Promise<{
   sentiment: "positive" | "low" | "neutral";
