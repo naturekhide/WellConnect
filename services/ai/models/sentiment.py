@@ -19,7 +19,7 @@ def _load():
     global _session, _tokenizer, _id2label
     if _session is None:
         _session = ort.InferenceSession(ONNX_PATH, providers=["CPUExecutionProvider"])
-        _tokenizer = AutoTokenizer.from_pretrained(TOKENIZER_DIR)
+        _tokenizer = AutoTokenizer.from_pretrained(TOKENIZER_DIR, local_files_only=True)
         # try to read label mapping from config.json
         cfg_path = os.path.join(TOKENIZER_DIR, "config.json")
         if os.path.exists(cfg_path):
