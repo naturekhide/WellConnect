@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUserId } from "@/lib/get-user";
 import { classifySentiment } from "@/lib/ai";
+import { sendPushNotification } from "@/lib/push";
 
 export const dynamic = "force-dynamic";
 
@@ -141,7 +142,7 @@ export async function POST(request: NextRequest) {
     var sentimentLabel = "neutral";
     if (content && content.trim().length > 0) {
         var ai = await classifySentiment(content);
-        sentimentLabel = ai.sentiment; // "positive" | "low" | "neutral"
+        sentimentLabel = ai.sentiment;
     }
 
     // ─── 2. SAVE POST ───
@@ -168,15 +169,21 @@ export async function POST(request: NextRequest) {
         });
 
         if (!recentNotif) {
+            var title = "We hear you 🫂";
+            var notifBody = "We noticed your recent post sounded a little heavy. We just want to remind you that you're not alone. Take a deep breath today.";
+
             await prisma.notification.create({
                 data: {
                     userId: userId,
                     type: "system_support",
-                    title: "We hear you 🫂",
-                    body: "We noticed your recent post sounded a little heavy. We just want to remind you that you're not alone. Take a deep breath today.",
+                    title: title,
+                    body: notifBody,
                     isRead: false,
                 },
             });
+
+            // 👇 Push notification using your userId signature
+            await sendPushNotification(userId, title, notifBody, { link: "/notifications" });
         }
     }
 

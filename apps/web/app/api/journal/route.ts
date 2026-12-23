@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUserId } from "@/lib/get-user";
 import { classifySentiment } from "@/lib/ai";
+import { sendPushNotification } from "@/lib/push";
 
 export const dynamic = "force-dynamic";
 
@@ -32,7 +33,7 @@ export async function POST(request: NextRequest) {
 
     // ─── 1. RUN AI SENTIMENT ANALYSIS ───
     var ai = await classifySentiment(content);
-    var sentimentLabel = ai.sentiment; // "positive" | "low" | "neutral"
+    var sentimentLabel = ai.sentiment;
 
     // ─── 2. SAVE ENTRY ───
     var journal = await prisma.journalEntry.create({
@@ -43,7 +44,7 @@ export async function POST(request: NextRequest) {
         },
     });
 
-    // ─── 3. GENTLE CHECK-IN (if low) ───
+    // ─── 3. GENTLE CHECK-IN (if low, once per 24h) ───
     if (sentimentLabel === "low") {
         var recentNotif = await prisma.notification.findFirst({
             where: {
@@ -63,6 +64,21 @@ export async function POST(request: NextRequest) {
                     isRead: false,
                 },
             });
+
+            // 👇 Also send push notification to the phone
+            var user = await prisma.user.findUnique({
+                where: { id: userId },
+                select: { expoPushToken: true },
+            });
+
+            if (user?.expoPushToken) {
+                await sendPushNotification(
+                    user.expoPushToken,
+                    "A gentle check-in 🫂",
+                    "We noticed your journal entry sounded a bit heavy today. Remember that it's okay to not be okay. Be gentle with yourself.",
+                    "/notifications"
+                );
+            }
         }
     }
 
