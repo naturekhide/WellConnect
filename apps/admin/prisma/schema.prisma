@@ -19,6 +19,7 @@ model User {
   username      String?   @unique
   expoPushToken String?
   lastTypingAt  DateTime?
+  lastActiveAt  DateTime? @default(now())
   resetToken   String?
   resetTokenExpiry DateTime?
   emailVerified    Boolean  @default(false)

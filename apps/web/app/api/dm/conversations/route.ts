@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUserId } from "@/lib/get-user";
+import { isOnline } from "@/lib/presence";
 
 export const dynamic = "force-dynamic";
 
@@ -11,15 +12,14 @@ export async function GET(request: NextRequest) {
     }
     var userId: string = userIdOrNull;
 
-    // Get every user the current user has exchanged messages with (ignoring deleted ones)
     var sent = await prisma.directMessage.findMany({
-        where: { senderId: userId, deletedAt: null }, // 👈 Ignore deleted
+        where: { senderId: userId, deletedAt: null },
         select: { receiverId: true },
         distinct: ["receiverId"],
     });
 
     var received = await prisma.directMessage.findMany({
-        where: { receiverId: userId, deletedAt: null }, // 👈 Ignore deleted
+        where: { receiverId: userId, deletedAt: null },
         select: { senderId: true },
         distinct: ["senderId"],
     });
@@ -42,7 +42,7 @@ export async function GET(request: NextRequest) {
                         { senderId: userId, receiverId: otherId },
                         { senderId: otherId, receiverId: userId },
                     ],
-                    deletedAt: null, // 👈 Grab the most recent UNDELETED message
+                    deletedAt: null,
                 },
                 orderBy: { createdAt: "desc" },
                 include: {
@@ -56,7 +56,7 @@ export async function GET(request: NextRequest) {
 
             var other = await prisma.user.findUnique({
                 where: { id: otherId },
-                select: { id: true, name: true, username: true },
+                select: { id: true, name: true, username: true, lastActiveAt: true }, // 👈 Added lastActiveAt
             });
 
             var previewContent = lastMessage?.content || "";
@@ -69,7 +69,12 @@ export async function GET(request: NextRequest) {
             }
 
             return {
-                user: other,
+                user: other ? {
+                    id: other.id,
+                    name: other.name,
+                    username: other.username,
+                } : null,
+                isOnline: isOnline(other?.lastActiveAt), // 👈 Added presence
                 lastMessage: lastMessage
                     ? {
                         id: lastMessage.id,
@@ -83,8 +88,7 @@ export async function GET(request: NextRequest) {
         })
     );
 
-    // Filter out any conversations that have no messages left after deletes
-    var validConversations = conversations.filter(function (c) { return c.lastMessage !== null; });
+    var validConversations = conversations.filter(function (c) { return c.lastMessage !== null && c.user !== null; });
 
     validConversations.sort(function (a, b) {
         var aTime = a.lastMessage?.createdAt ? new Date(a.lastMessage.createdAt).getTime() : 0;

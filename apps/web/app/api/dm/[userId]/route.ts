@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUserId } from "@/lib/get-user";
+import { isOnline } from "@/lib/presence";
 
 export const dynamic = "force-dynamic";
 
@@ -36,8 +37,8 @@ async function sendPushNotification(expoPushToken: string, title: string, body: 
                 title,
                 body,
                 data: { link: link || "/" },
-                priority: "high",          // 👈 Forces banner on Android
-                channelId: "default_v3",   // 👈 Uses the MAX importance channel
+                priority: "high",
+                channelId: "default_v3",
             }),
         });
     } catch (e) {
@@ -51,7 +52,6 @@ export async function GET(request: NextRequest, { params }: { params: { userId: 
     var userId: string = userIdOrNull;
     var otherId = params.userId;
 
-    // Check if blocked
     var block = await prisma.block.findFirst({
         where: {
             OR: [
@@ -118,7 +118,16 @@ export async function GET(request: NextRequest, { params }: { params: { userId: 
         };
     });
 
-    return NextResponse.json({ messages: formatted });
+    // 👇 Presence: check if the other user is online
+    var other = await prisma.user.findUnique({
+        where: { id: otherId },
+        select: { lastActiveAt: true },
+    });
+
+    return NextResponse.json({
+        messages: formatted,
+        otherIsOnline: isOnline(other?.lastActiveAt),
+    });
 }
 
 export async function POST(request: NextRequest, { params }: { params: { userId: string } }) {
@@ -157,15 +166,12 @@ export async function POST(request: NextRequest, { params }: { params: { userId:
         },
     });
 
-    // 🚨 Fetch receiver details to send the notification
     var receiver = await prisma.user.findUnique({
         where: { id: otherId },
         select: { expoPushToken: true },
     });
 
-    // 🚨 Send the push notification if they have a token
     if (receiver?.expoPushToken) {
-        // 👇 3. Apply the formatter before sending
         var cleanBody = getFriendlyMessageText(content);
 
         await sendPushNotification(

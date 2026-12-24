@@ -150,6 +150,7 @@ export default function ChatScreen() {
     var [text, setText] = useState("");
     var [sending, setSending] = useState(false);
     var [other, setOther] = useState<any>(null);
+    var [otherIsOnline, setOtherIsOnline] = useState(false); // 👈 NEW
     var [pendingAttachment, setPendingAttachment] = useState<{ uri: string, type: "image" | "file", name: string } | null>(null);
     var [replyingTo, setReplyingTo] = useState<any>(null);
     var [editingMessage, setEditingMessage] = useState<any>(null);
@@ -224,7 +225,10 @@ export default function ChatScreen() {
     var loadInitial = async function () {
         try {
             var profileRes = await getUserProfile(otherId).catch(() => null);
-            if (profileRes) setOther(profileRes);
+            if (profileRes) {
+                setOther(profileRes);
+                setOtherIsOnline(profileRes.isOnline || false); // 👈 set presence
+            }
 
             var msgRes = await getDMMessages(otherId).catch((err) => {
                 if (err.message && err.message.includes("403")) {
@@ -236,6 +240,10 @@ export default function ChatScreen() {
             if (msgRes) {
                 setMessages(msgRes.messages || []);
                 messagesRef.current = msgRes.messages || [];
+                // 👇 Prefer the presence from the DM GET response
+                if (typeof msgRes.otherIsOnline === "boolean") {
+                    setOtherIsOnline(msgRes.otherIsOnline);
+                }
             }
         } catch (e) { }
         setLoading(false);
@@ -358,8 +366,16 @@ export default function ChatScreen() {
                             <Text style={styles.avatarSmallText}>{other.name?.charAt(0) || "U"}</Text>
                         </View>
                         <View>
-                            <Text style={[styles.headerName, { color: "#fff" }]}>{other.name}</Text>
-                            <Text style={[styles.headerStatus, { color: "#64748b" }]}>@{other.username || "user"}</Text>
+                            <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+                                <Text style={[styles.headerName, { color: "#fff" }]}>{other.name}</Text>
+                                {/* 👇 Green online dot */}
+                                {otherIsOnline && (
+                                    <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: "#10b981" }} />
+                                )}
+                            </View>
+                            <Text style={[styles.headerStatus, { color: "#64748b" }]}>
+                                {otherIsOnline ? "Online" : `@${other.username || "user"}`}
+                            </Text>
                         </View>
                     </TouchableOpacity>
                 )}
@@ -514,13 +530,11 @@ export default function ChatScreen() {
 
             <EmojiPicker open={isEmojiPickerOpen} onClose={() => setIsEmojiPickerOpen(false)} onEmojiSelected={(emojiObject) => setText((prev) => prev + emojiObject.emoji)} theme={{ backdrop: "#0a0f0d", container: "#132a25", header: "#fff", skinTonesContainer: "#1e293b", category: { icon: "#64748b", iconActive: MY_BUBBLE }, search: { text: "#fff", placeholder: "#64748b", icon: "#64748b" } }} />
 
-            {/* 👇 UPDATED ACTION SHEET MODAL */}
             <Modal visible={menuMessage !== null} transparent animationType="fade" onRequestClose={function () { setMenuMessage(null); }}>
                 <TouchableOpacity style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.6)", justifyContent: "flex-end" }} activeOpacity={1} onPress={function () { setMenuMessage(null); }}>
                     <View style={{ backgroundColor: "#132a25", borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingBottom: Platform.OS === "ios" ? 40 : spacing.xl }}>
                         {menuMessage && (
                             <View>
-                                {/* REACTION ROW */}
                                 <View style={{ flexDirection: "row", justifyContent: "space-around", paddingVertical: 16, borderBottomWidth: 1, borderBottomColor: "#1e293b" }}>
                                     {["❤️", "😂", "👍", "😮", "😢"].map(function (emoji) {
                                         return (
@@ -531,7 +545,6 @@ export default function ChatScreen() {
                                     })}
                                 </View>
 
-                                {/* REPLY */}
                                 <TouchableOpacity
                                     style={{ flexDirection: "row", alignItems: "center", padding: 16, borderBottomWidth: 1, borderBottomColor: "#1e293b" }}
                                     onPress={function () { setReplyingTo(menuMessage); setEditingMessage(null); setText(""); setMenuMessage(null); }}
@@ -540,7 +553,6 @@ export default function ChatScreen() {
                                     <Text style={{ fontSize: 16, color: "#fff", fontWeight: "500" }}>Reply</Text>
                                 </TouchableOpacity>
 
-                                {/* EDIT (Only if it's my message and under 15 mins) */}
                                 {menuMessage.isMine && (Date.now() - new Date(menuMessage.createdAt).getTime() < 15 * 60 * 1000) && (
                                     <TouchableOpacity
                                         style={{ flexDirection: "row", alignItems: "center", padding: 16, borderBottomWidth: 1, borderBottomColor: "#1e293b" }}
@@ -551,7 +563,6 @@ export default function ChatScreen() {
                                     </TouchableOpacity>
                                 )}
 
-                                {/* DELETE (Only if it's my message) */}
                                 {menuMessage.isMine && (
                                     <TouchableOpacity
                                         style={{ flexDirection: "row", alignItems: "center", padding: 16, borderBottomWidth: 1, borderBottomColor: "#1e293b" }}
@@ -562,7 +573,6 @@ export default function ChatScreen() {
                                     </TouchableOpacity>
                                 )}
 
-                                {/* CANCEL */}
                                 <TouchableOpacity
                                     style={{ flexDirection: "row", alignItems: "center", padding: 16 }}
                                     onPress={function () { setMenuMessage(null); }}

@@ -14,14 +14,13 @@ import { Ionicons } from "@expo/vector-icons";
 import { getConversations } from "../../src/api/client";
 import { useColors, spacing, radius } from "../../src/theme";
 
-// 👇 1. Add this helper function to translate raw URLs into friendly text
 const formatMessagePreview = (content: string) => {
     if (!content) return "";
     if (content.startsWith("🎤 ")) return "🎤 Voice message";
     if (content.match(/\.(jpeg|jpg|gif|png|webp)/i)) return "📷 Photo";
     if (content.match(/\.(webm|mp4|m4a|mp3)/i)) return "🎤 Audio";
     if (content.match(/\.(pdf|doc|docx)/i)) return "📄 Document";
-    if (content.startsWith("http")) return "📎 Attachment"; // Fallback for any URL
+    if (content.startsWith("http")) return "📎 Attachment";
     return content;
 };
 
@@ -45,7 +44,7 @@ export default function MessagesInbox() {
 
     useEffect(function () {
         loadConversations();
-        var interval = setInterval(loadConversations, 10000); // Poll every 10s
+        var interval = setInterval(loadConversations, 10000);
         return function () { clearInterval(interval); };
     }, []);
 
@@ -71,9 +70,19 @@ export default function MessagesInbox() {
                 style={[styles.row, { borderBottomColor: colors.border }]}
                 onPress={function () { router.push("/messages/" + item.user.id); }}
             >
-                <View style={[styles.avatar, { backgroundColor: colors.primary }]}>
-                    <Text style={styles.avatarText}>{item.user?.name?.charAt(0) || "U"}</Text>
+                {/* 👇 Avatar with green presence dot */}
+                <View style={{ position: "relative", marginRight: spacing.md }}>
+                    <View style={[styles.avatar, { backgroundColor: colors.primary }]}>
+                        <Text style={styles.avatarText}>{item.user?.name?.charAt(0) || "U"}</Text>
+                    </View>
+                    {item.isOnline && (
+                        <View style={[
+                            styles.onlineDot,
+                            { backgroundColor: "#10b981", borderColor: colors.background }
+                        ]} />
+                    )}
                 </View>
+
                 <View style={styles.rowContent}>
                     <View style={styles.rowHeader}>
                         <Text style={[styles.name, { color: colors.textPrimary }]} numberOfLines={1}>
@@ -83,7 +92,6 @@ export default function MessagesInbox() {
                     </View>
                     <Text style={[styles.message, { color: item.unreadCount > 0 ? colors.textPrimary : colors.textSecondary, fontWeight: item.unreadCount > 0 ? "600" : "400" }]} numberOfLines={1}>
                         {lastMsg?.isMine ? "You: " : ""}
-                        {/* 👇 2. Use the helper function here! */}
                         {formatMessagePreview(lastMsg?.content) || "Start a conversation"}
                     </Text>
                 </View>
@@ -98,13 +106,11 @@ export default function MessagesInbox() {
 
     return (
         <View style={[styles.container, { backgroundColor: colors.background }]}>
-            {/* Header */}
             <View style={styles.header}>
                 <Text style={[styles.title, { color: colors.textPrimary }]}>Conversations</Text>
                 <Text style={[styles.subtitle, { color: colors.textSecondary }]}>Connect • Feel • Grow</Text>
             </View>
 
-            {/* Search Bar */}
             <View style={[styles.searchBar, { backgroundColor: colors.surface, borderColor: colors.border }]}>
                 <Ionicons name="search" size={20} color={colors.textTertiary} style={{ marginRight: 8 }} />
                 <TextInput
@@ -116,7 +122,6 @@ export default function MessagesInbox() {
                 />
             </View>
 
-            {/* Tabs */}
             <View style={styles.tabs}>
                 {["All", "Unread"].map(function (tab) {
                     var active = activeTab === tab;
@@ -134,7 +139,6 @@ export default function MessagesInbox() {
                 })}
             </View>
 
-            {/* List */}
             {loading ? (
                 <ActivityIndicator style={{ marginTop: 40 }} color={colors.primary} />
             ) : (
@@ -153,7 +157,6 @@ export default function MessagesInbox() {
                 />
             )}
 
-            {/* Floating Action Button */}
             <TouchableOpacity style={[styles.fab, { backgroundColor: colors.primary }]}>
                 <Ionicons name="pencil" size={24} color="#fff" />
             </TouchableOpacity>
@@ -174,8 +177,18 @@ var styles = StyleSheet.create({
     tabs: { flexDirection: "row", paddingHorizontal: spacing.lg, gap: spacing.sm, marginBottom: spacing.md },
     tab: { paddingHorizontal: 16, paddingVertical: 8, borderRadius: radius.full },
     row: { flexDirection: "row", alignItems: "center", padding: spacing.lg, borderBottomWidth: 1 },
-    avatar: { width: 50, height: 50, borderRadius: 25, alignItems: "center", justifyContent: "center", marginRight: spacing.md },
+    avatar: { width: 50, height: 50, borderRadius: 25, alignItems: "center", justifyContent: "center" },
     avatarText: { color: "#fff", fontSize: 20, fontWeight: "700" },
+    // 👇 New presence dot style
+    onlineDot: {
+        position: "absolute",
+        bottom: 0,
+        right: 0,
+        width: 14,
+        height: 14,
+        borderRadius: 7,
+        borderWidth: 2,
+    },
     rowContent: { flex: 1, justifyContent: "center" },
     rowHeader: { flexDirection: "row", justifyContent: "space-between", marginBottom: 4 },
     name: { fontSize: 16, fontWeight: "700" },

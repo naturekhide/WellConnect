@@ -1096,15 +1096,27 @@ function CircleMembersList({ circleId, colors }: any) {
 
                 return (
                     <View key={m.id} style={[styles.memberRow, { backgroundColor: colors.surface }]}>
-                        <View style={[styles.memberAvatar, { backgroundColor: colors.primary }]}>
-                            <Text style={{ color: "#fff", fontWeight: "700" }}>
-                                {m.user?.name?.charAt(0) || "U"}
-                            </Text>
+                        {/* 👇 Avatar with green presence dot */}
+                        <View style={{ position: "relative" }}>
+                            <View style={[styles.memberAvatar, { backgroundColor: colors.primary }]}>
+                                <Text style={{ color: "#fff", fontWeight: "700" }}>
+                                    {m.user?.name?.charAt(0) || "U"}
+                                </Text>
+                            </View>
+                            {m.isOnline && (
+                                <View style={[
+                                    styles.memberOnlineDot,
+                                    { backgroundColor: "#10b981", borderColor: colors.surface }
+                                ]} />
+                            )}
                         </View>
+
                         <View style={{ flex: 1, minWidth: 0 }}>
-                            <Text style={{ fontSize: 14, fontWeight: "600", color: colors.textPrimary }}>
-                                {m.user?.name || "User"}
-                            </Text>
+                            <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+                                <Text style={{ fontSize: 14, fontWeight: "600", color: colors.textPrimary }}>
+                                    {m.user?.name || "User"}
+                                </Text>
+                            </View>
                             <Text style={{ fontSize: 12, color: colors.textSecondary, marginTop: 2 }}>
                                 @{m.user?.username || "user"}
                             </Text>
@@ -1180,5 +1192,6 @@ var styles = StyleSheet.create({
     replyPreview: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", padding: spacing.sm, borderRadius: radius.md, marginBottom: spacing.sm, borderLeftWidth: 3 },
     inputLabel: { fontSize: 13, marginBottom: 6, marginTop: spacing.md },
     input: { borderWidth: 1, borderRadius: radius.md, padding: spacing.md, fontSize: 15 },
-    modalBtn: { flex: 1, padding: spacing.md, borderRadius: radius.md, alignItems: "center" }
+    modalBtn: { flex: 1, padding: spacing.md, borderRadius: radius.md, alignItems: "center" },
+    memberOnlineDot: { position: "absolute", bottom: 0, right: 0, width: 12, height: 12, borderRadius: 6, borderWidth: 2, }
 });

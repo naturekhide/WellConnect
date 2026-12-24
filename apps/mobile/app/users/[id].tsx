@@ -93,13 +93,32 @@ export default function UserProfileScreen() {
 
             <ScrollView contentContainerStyle={styles.content}>
                 <View style={styles.headerBlock}>
-                    <View style={styles.bigAvatar}>
-                        <Text style={styles.bigAvatarText}>
-                            {profile?.name?.charAt(0) || "U"}
-                        </Text>
+                    {/* 👇 Avatar with green presence dot */}
+                    <View style={{ position: "relative" }}>
+                        <View style={styles.bigAvatar}>
+                            <Text style={styles.bigAvatarText}>
+                                {profile?.name?.charAt(0) || "U"}
+                            </Text>
+                        </View>
+                        {profile.isOnline && (
+                            <View style={[
+                                styles.profileOnlineDot,
+                                { backgroundColor: "#10b981", borderColor: colors.background }
+                            ]} />
+                        )}
                     </View>
+
                     <Text style={[styles.name, { color: colors.textPrimary }]}>{profile.name}</Text>
                     <Text style={[styles.username, { color: colors.textSecondary }]}>@{profile.username || "user"}</Text>
+
+                    {/* 👇 Online status text */}
+                    {profile.isOnline && (
+                        <View style={{ flexDirection: "row", alignItems: "center", gap: 6, marginTop: spacing.sm }}>
+                            <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: "#10b981" }} />
+                            <Text style={{ fontSize: 12, color: "#10b981", fontWeight: "600" }}>Online</Text>
+                        </View>
+                    )}
+
                     <Text style={[styles.joined, { color: colors.textTertiary }]}>
                         Joined {profile.createdAt ? formatDate(profile.createdAt) : ""}
                     </Text>
@@ -203,6 +222,16 @@ var styles = StyleSheet.create({
         marginBottom: spacing.lg,
     },
     bigAvatarText: { fontSize: 38, fontWeight: "700", color: "#fff" },
+    // 👇 New presence dot for the profile avatar
+    profileOnlineDot: {
+        position: "absolute",
+        bottom: 14,
+        right: 2,
+        width: 20,
+        height: 20,
+        borderRadius: 10,
+        borderWidth: 3,
+    },
     name: { fontSize: 20, fontWeight: "700" },
     username: { fontSize: 14, marginTop: 4 },
     joined: { fontSize: 12, marginTop: spacing.sm },

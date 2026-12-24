@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUserId } from "@/lib/get-user";
+import { isOnline } from "@/lib/presence";
 
 export const dynamic = "force-dynamic";
 
@@ -18,6 +19,7 @@ export async function GET(request: NextRequest, { params }: { params: { id: stri
             name: true,
             username: true,
             createdAt: true,
+            lastActiveAt: true, // 👈 Added for presence
             links: { orderBy: { createdAt: "asc" } },
             _count: { select: { feedPosts: true, followers: true, following: true } },
         },
@@ -30,8 +32,8 @@ export async function GET(request: NextRequest, { params }: { params: { id: stri
         where: {
             authorId: targetId,
             deletedAt: null,
-            circleId: null,  // Only public posts
-            anonymous: false // Only non-anonymous posts
+            circleId: null,
+            anonymous: false
         },
         take: 20,
         orderBy: { createdAt: "desc" },
@@ -41,7 +43,6 @@ export async function GET(request: NextRequest, { params }: { params: { id: stri
         },
     });
 
-    // Format posts for the frontend
     var formattedPosts = posts.map((p: any) => {
         var parsedImages = [];
         if (p.imageUrls) {
@@ -74,8 +75,9 @@ export async function GET(request: NextRequest, { params }: { params: { id: stri
         name: user.name,
         username: user.username,
         createdAt: user.createdAt,
+        isOnline: isOnline(user.lastActiveAt), // 👈 Added presence
         links: user.links,
-        posts: formattedPosts, // 👈 Send posts to the frontend
+        posts: formattedPosts,
         isMe: userId === targetId,
         isFollowing: !!follow,
         isBlocked: !!block,
