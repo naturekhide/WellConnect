@@ -17,6 +17,14 @@ export async function POST(request: NextRequest) {
             return NextResponse.json({ error: "Token required" }, { status: 400 });
         }
 
+        // 👇 Clear this device token from any other user first
+        // (prevents two accounts on the same phone from both receiving pushes)
+        await prisma.user.updateMany({
+            where: { expoPushToken: token, NOT: { id: userId } },
+            data: { expoPushToken: null },
+        });
+
+        // Now attach the token to the current user
         await prisma.user.update({
             where: { id: userId },
             data: { expoPushToken: token },

@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { login as apiLogin, registerUser, clearAuthToken, loadToken, getAuthToken, getStoredUser } from "../api/client";
+import { unregisterPushNotifications } from "../push";
 
 interface AuthState {
     user: any | null;
@@ -7,7 +8,7 @@ interface AuthState {
     isLoading: boolean;
     login: (identifier: string, password: string) => Promise<boolean>;
     register: (name: string, username: string, email: string, password: string) => Promise<{ success: boolean; error?: string }>;
-    verifyEmail: (email: string, code: string) => Promise<{ success: boolean; error?: string }>; // <-- Added this
+    verifyEmail: (email: string, code: string) => Promise<{ success: boolean; error?: string }>;
     logout: () => Promise<void>;
     checkAuth: () => Promise<void>;
 }
@@ -38,7 +39,6 @@ export var useAuthStore = create<AuthState>(function (set) {
             }
         },
 
-        // NEW FUNCTION: Verify email and save the token/user to the store
         verifyEmail: async function (email, code) {
             try {
                 var res = await fetch("https://well-connect-web.vercel.app/api/auth/verify-email", {
@@ -50,11 +50,9 @@ export var useAuthStore = create<AuthState>(function (set) {
                 var data = await res.json();
                 if (!res.ok) throw new Error(data.error || "Verification failed");
 
-                // We need to import setAuthToken to save it to storage
                 const { setAuthToken } = require("../api/client");
                 await setAuthToken(data.token, data.user);
 
-                // Update the Zustand store!
                 set({ user: data.user, isAuthenticated: true });
                 return { success: true };
             } catch (e: any) {
@@ -63,6 +61,13 @@ export var useAuthStore = create<AuthState>(function (set) {
         },
 
         logout: async function () {
+            // 👇 Unregister the push token BEFORE clearing auth
+            try {
+                await unregisterPushNotifications();
+            } catch (e) {
+                console.log("Failed to unregister push token:", e);
+            }
+
             await clearAuthToken();
             set({ user: null, isAuthenticated: false });
         },

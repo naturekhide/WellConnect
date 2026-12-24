@@ -136,6 +136,10 @@ export async function POST(request: NextRequest, { params }: { params: { userId:
     var userId: string = userIdOrNull;
     var otherId = params.userId;
 
+    if (otherId === userId) {
+        return NextResponse.json({ error: "Cannot message yourself" }, { status: 400 });
+    }
+
     var block = await prisma.block.findFirst({
         where: {
             OR: [
@@ -166,20 +170,23 @@ export async function POST(request: NextRequest, { params }: { params: { userId:
         },
     });
 
-    var receiver = await prisma.user.findUnique({
-        where: { id: otherId },
-        select: { expoPushToken: true },
-    });
+    // 👇 Only push if the receiver is a different user
+    if (otherId !== userId) {
+        var receiver = await prisma.user.findUnique({
+            where: { id: otherId },
+            select: { expoPushToken: true },
+        });
 
-    if (receiver?.expoPushToken) {
-        var cleanBody = getFriendlyMessageText(content);
+        if (receiver?.expoPushToken) {
+            var cleanBody = getFriendlyMessageText(content);
 
-        await sendPushNotification(
-            receiver.expoPushToken,
-            `New message from ${msg.sender.name}`,
-            cleanBody,
-            `/messages/${userId}`
-        );
+            await sendPushNotification(
+                receiver.expoPushToken,
+                `New message from ${msg.sender.name}`,
+                cleanBody,
+                `/messages/${userId}`
+            );
+        }
     }
 
     return NextResponse.json({
