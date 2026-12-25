@@ -12,13 +12,13 @@ export async function GET() {
                 reporter: { select: { name: true, username: true } },
                 post: { select: { id: true, content: true, imageUrls: true } },
                 circle: { select: { id: true, name: true } },
-                message: { select: { id: true, content: true },
-                directMessage: { select: {id: true, content: true}}
-                }
+                message: { select: { id: true, content: true } },
+                directMessage: { select: { id: true, content: true } }, // 👈 now a sibling
             }
         });
         return NextResponse.json({ reports });
     } catch (error) {
+        console.error("Failed to fetch reports:", error); // 👈 helps in Vercel logs
         return NextResponse.json({ error: "Failed to fetch reports" }, { status: 500 });
     }
 }
@@ -42,6 +42,7 @@ export async function PATCH(request: Request) {
 
         return NextResponse.json({ success: true });
     } catch (error) {
+        console.error("Failed to resolve report:", error);
         return NextResponse.json({ error: "Failed to resolve report" }, { status: 500 });
     }
 }
