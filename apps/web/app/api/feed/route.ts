@@ -6,7 +6,6 @@ import { sendPushNotification } from "@/lib/push";
 
 export const dynamic = "force-dynamic";
 
-// 🚨 Helper to safely parse and clean images
 function parseImages(imgStr: string | null) {
     if (!imgStr || imgStr === "[]" || imgStr === "") return [];
     try {
@@ -158,31 +157,32 @@ export async function POST(request: NextRequest) {
         },
     });
 
-    // ─── 3. SUPPORT NOTIFICATION (if low, once per 24h) ───
+    // ─── 3. SUPPORT NOTIFICATION (if low, max 2 per 24h) ───
     if (sentimentLabel === "low") {
-        var recentNotif = await prisma.notification.findFirst({
+        var since = new Date(Date.now() - 24 * 60 * 60 * 1000);
+
+        var count = await prisma.notification.count({
             where: {
                 userId: userId,
-                type: "system_support",
-                createdAt: { gte: new Date(Date.now() - 24 * 60 * 60 * 1000) },
+                type: "system_support_feed",
+                createdAt: { gte: since },
             },
         });
 
-        if (!recentNotif) {
+        if (count < 2) {
             var title = "We hear you 🫂";
             var notifBody = "We noticed your recent post sounded a little heavy. We just want to remind you that you're not alone. Take a deep breath today.";
 
             await prisma.notification.create({
                 data: {
                     userId: userId,
-                    type: "system_support",
+                    type: "system_support_feed",
                     title: title,
                     body: notifBody,
                     isRead: false,
                 },
             });
 
-            // 👇 Push notification using your userId signature
             await sendPushNotification(userId, title, notifBody, { link: "/notifications" });
         }
     }

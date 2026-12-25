@@ -44,41 +44,33 @@ export async function POST(request: NextRequest) {
         },
     });
 
-    // ─── 3. GENTLE CHECK-IN (if low, once per 24h) ───
+    // ─── 3. GENTLE CHECK-IN (if low, max 2 per 24h) ───
     if (sentimentLabel === "low") {
-        var recentNotif = await prisma.notification.findFirst({
+        var since = new Date(Date.now() - 24 * 60 * 60 * 1000);
+
+        var count = await prisma.notification.count({
             where: {
                 userId: userId,
-                type: "system_support",
-                createdAt: { gte: new Date(Date.now() - 24 * 60 * 60 * 1000) },
+                type: "system_support_journal",
+                createdAt: { gte: since },
             },
         });
 
-        if (!recentNotif) {
+        if (count < 2) {
+            var title = "A gentle check-in 🫂";
+            var notifBody = "We noticed your journal entry sounded a bit heavy today. Remember that it's okay to not be okay. Be gentle with yourself.";
+
             await prisma.notification.create({
                 data: {
                     userId: userId,
-                    type: "system_support",
-                    title: "A gentle check-in 🫂",
-                    body: "We noticed your journal entry sounded a bit heavy today. Remember that it's okay to not be okay. Be gentle with yourself.",
+                    type: "system_support_journal",
+                    title: title,
+                    body: notifBody,
                     isRead: false,
                 },
             });
 
-            // 👇 Also send push notification to the phone
-            var user = await prisma.user.findUnique({
-                where: { id: userId },
-                select: { expoPushToken: true },
-            });
-
-            if (user?.expoPushToken) {
-                await sendPushNotification(
-                    user.expoPushToken,
-                    "A gentle check-in 🫂",
-                    "We noticed your journal entry sounded a bit heavy today. Remember that it's okay to not be okay. Be gentle with yourself.",
-                    "/notifications"
-                );
-            }
+            await sendPushNotification(userId, title, notifBody, { link: "/notifications" });
         }
     }
 

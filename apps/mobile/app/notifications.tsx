@@ -102,7 +102,8 @@ export default function NotificationsScreen() {
         if (type === "insight") return "💡";
         if (type === "streak") return "🔥";
         if (type === "goal") return "🎯";
-        if (type === "system_support") return "🫂";
+        if (type === "system_support_journal") return "🫂";
+        if (type === "system_support_feed") return "🫂";
         return "🔔";
     };
 
