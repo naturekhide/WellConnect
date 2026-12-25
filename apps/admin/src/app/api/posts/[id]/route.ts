@@ -1,11 +1,15 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { logAdminAction } from "@/lib/admin-logger";
+import { requireAdmin } from "@/lib/admin-auth";
 
 export async function DELETE(
     request: NextRequest,
     { params }: { params: Promise<{ id: string }> }
 ) {
+    const auth = await requireAdmin(request);
+    if (!auth.ok) return auth.response;
+
     try {
         const { id } = await params;
 
@@ -19,7 +23,7 @@ export async function DELETE(
         await logAdminAction({
             action: "DELETE_POST",
             targetId: id,
-            details: "Deleted a feed post"
+            details: "Deleted a feed post",
         });
 
         return NextResponse.json({ success: true });

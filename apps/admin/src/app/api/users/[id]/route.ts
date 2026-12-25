@@ -1,28 +1,25 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { logAdminAction } from "@/lib/admin-logger";
-import { cookies } from "next/headers";
+import { requireAdmin } from "@/lib/admin-auth";
 
 export async function PATCH(
     request: NextRequest,
     { params }: { params: Promise<{ id: string }> }
 ) {
+    const auth = await requireAdmin(request);
+    if (!auth.ok) return auth.response;
+
+    // Only ADMIN or SUPER_ADMIN can manage users (moderators can't)
+    if (auth.role !== "ADMIN" && auth.role !== "SUPER_ADMIN") {
+        return NextResponse.json(
+            { error: "Forbidden: Only Admins can manage users." },
+            { status: 403 }
+        );
+    }
+
     try {
         const { id } = await params;
-
-        // 👇 1. Check the requester's role
-        const cookieStore = await cookies();
-        const adminId = cookieStore.get("admin_session")?.value;
-        if (!adminId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-
-
-        const requester = await prisma.user.findUnique({ where: { id: adminId } });
-
-        // 👇 2. If they are not an ADMIN or SUPER_ADMIN, block the request
-        if (!requester || (requester.role !== "ADMIN" && requester.role !== "SUPER_ADMIN")) {
-            return NextResponse.json({ error: "Forbidden: Only Admins can manage users." }, { status: 403 });
-        }
-
         const body = await request.json();
         const { role, suspended } = body;
 
@@ -40,7 +37,7 @@ export async function PATCH(
             await logAdminAction({
                 action: "CHANGE_ROLE",
                 targetId: id,
-                details: `Changed role to ${role}`
+                details: `Changed role to ${role}`,
             });
         }
 
@@ -48,7 +45,9 @@ export async function PATCH(
             await logAdminAction({
                 action: suspended ? "BAN_USER" : "UNBAN_USER",
                 targetId: id,
-                details: suspended ? "Suspended user account" : "Reactivated user account"
+                details: suspended
+                    ? "Suspended user account"
+                    : "Reactivated user account",
             });
         }
 

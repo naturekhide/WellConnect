@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { logAdminAction } from "@/lib/admin-logger";
+import { requireAdmin } from "@/lib/admin-auth";
 
 export const dynamic = "force-dynamic";
 
@@ -8,6 +9,9 @@ export async function GET(
     request: NextRequest,
     { params }: { params: Promise<{ id: string }> }
 ) {
+    const auth = await requireAdmin(request);
+    if (!auth.ok) return auth.response;
+
     try {
         const { id } = await params;
 
@@ -34,12 +38,14 @@ export async function PATCH(
     request: NextRequest,
     { params }: { params: Promise<{ id: string }> }
 ) {
+    const auth = await requireAdmin(request);
+    if (!auth.ok) return auth.response;
+
     try {
         const { id } = await params;
         const body = await request.json();
         const { name, emoji, description, isPrivate } = body;
 
-        // Get the existing circle for change logging
         const existing = await prisma.circle.findUnique({
             where: { id },
             select: { name: true, emoji: true, description: true, isPrivate: true },
@@ -59,12 +65,15 @@ export async function PATCH(
             },
         });
 
-        // Log the change
         const changes: string[] = [];
-        if (name !== undefined && name.trim() !== existing.name) changes.push(`name: "${existing.name}" → "${name.trim()}"`);
-        if (emoji !== undefined && emoji !== existing.emoji) changes.push(`emoji: "${existing.emoji}" → "${emoji}"`);
-        if (isPrivate !== undefined && isPrivate !== existing.isPrivate) changes.push(`visibility: ${isPrivate ? "private" : "public"}`);
-        if (description !== undefined && (description?.trim() || null) !== existing.description) changes.push(`description updated`);
+        if (name !== undefined && name.trim() !== existing.name)
+            changes.push(`name: "${existing.name}" → "${name.trim()}"`);
+        if (emoji !== undefined && emoji !== existing.emoji)
+            changes.push(`emoji: "${existing.emoji}" → "${emoji}"`);
+        if (isPrivate !== undefined && isPrivate !== existing.isPrivate)
+            changes.push(`visibility: ${isPrivate ? "private" : "public"}`);
+        if (description !== undefined && (description?.trim() || null) !== existing.description)
+            changes.push(`description updated`);
 
         if (changes.length > 0) {
             await logAdminAction({
@@ -85,10 +94,17 @@ export async function DELETE(
     request: NextRequest,
     { params }: { params: Promise<{ id: string }> }
 ) {
+    const auth = await requireAdmin(request);
+    if (!auth.ok) return auth.response;
+
+    // Only ADMIN or SUPER_ADMIN can delete circles
+    if (auth.role !== "ADMIN" && auth.role !== "SUPER_ADMIN") {
+        return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
+
     try {
         const { id } = await params;
 
-        // Get the circle name before deleting, for the log
         const circle = await prisma.circle.findUnique({
             where: { id },
             select: { name: true },
@@ -98,12 +114,8 @@ export async function DELETE(
             return NextResponse.json({ error: "Circle not found" }, { status: 404 });
         }
 
-        // Hard delete the circle (cascades to members, posts, messages)
-        await prisma.circle.delete({
-            where: { id },
-        });
+        await prisma.circle.delete({ where: { id } });
 
-        // Log the action
         await logAdminAction({
             action: "DELETE_CIRCLE",
             targetId: id,
