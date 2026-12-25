@@ -23,6 +23,9 @@ export default async function DashboardLayout({
                     <Link href="/" className="block px-4 py-3 rounded-lg hover:bg-slate-800 transition-colors">
                         📊 Overview
                     </Link>
+                    <Link href="/analytics" className="block px-4 py-3 rounded-lg hover:bg-slate-800 transition-colors">
+                        📈 Analytics
+                    </Link>
 
                     {/* 👇 Only show Users if Staff */}
                     {isStaff && (

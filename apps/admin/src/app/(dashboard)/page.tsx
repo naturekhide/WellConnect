@@ -6,7 +6,23 @@ export default async function AdminOverview() {
     const sevenDaysAgo = new Date();
     sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
 
-    const [totalUsers, totalCircles, totalPosts, totalMessages, recentLogs, recentUsers, pendingReports] = await Promise.all([
+    const now = Date.now();
+    const oneDayAgo = new Date(now - 24 * 60 * 60 * 1000);
+    const sevenDaysAgoActive = new Date(now - 7 * 24 * 60 * 60 * 1000);
+    const thirtyDaysAgo = new Date(now - 30 * 24 * 60 * 60 * 1000);
+
+    const [
+        totalUsers,
+        totalCircles,
+        totalPosts,
+        totalMessages,
+        recentLogs,
+        recentUsers,
+        pendingReports,
+        dau,
+        wau,
+        mau,
+    ] = await Promise.all([
         prisma.user.count(),
         prisma.circle.count(),
         prisma.feedPost.count(),
@@ -20,6 +36,9 @@ export default async function AdminOverview() {
             select: { createdAt: true }
         }),
         prisma.report.count({ where: { status: "PENDING" } }),
+        prisma.user.count({ where: { lastActiveAt: { gte: oneDayAgo } } }),
+        prisma.user.count({ where: { lastActiveAt: { gte: sevenDaysAgoActive } } }),
+        prisma.user.count({ where: { lastActiveAt: { gte: thirtyDaysAgo } } }),
     ]);
 
     const cards = [
@@ -27,6 +46,12 @@ export default async function AdminOverview() {
         { title: "Total Circles", value: totalCircles, icon: "🟢", color: "bg-emerald-500" },
         { title: "Total Posts", value: totalPosts, icon: "📝", color: "bg-purple-500" },
         { title: "Messages Sent", value: totalMessages, icon: "💬", color: "bg-orange-500" },
+    ];
+
+    const activeCards = [
+        { title: "Active Today", value: dau, sub: "last 24h" },
+        { title: "Active This Week", value: wau, sub: "last 7 days" },
+        { title: "Active This Month", value: mau, sub: "last 30 days" },
     ];
 
     const last7Days = Array.from({ length: 7 }).map((_, i) => {
@@ -47,11 +72,20 @@ export default async function AdminOverview() {
 
     return (
         <div>
-            <div className="mb-8">
-                <h1 className="text-3xl font-bold text-slate-800">Platform Overview</h1>
-                <p className="text-gray-500 mt-1">A high-level view of WellConnect's activity.</p>
+            <div className="flex items-center justify-between mb-8">
+                <div>
+                    <h1 className="text-3xl font-bold text-slate-800">Platform Overview</h1>
+                    <p className="text-gray-500 mt-1">A high-level view of WellConnect's activity.</p>
+                </div>
+                <a
+                    href="/analytics"
+                    className="text-sm bg-slate-800 text-white px-4 py-2 rounded-lg hover:bg-slate-700"
+                >
+                    View full analytics →
+                </a>
             </div>
 
+            {/* Main stat cards */}
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
                 {cards.map((card) => (
                     <div key={card.title} className="bg-white rounded-xl shadow-sm p-6 border border-gray-100 flex items-center justify-between">
@@ -62,6 +96,17 @@ export default async function AdminOverview() {
                         <div className={`w-14 h-14 rounded-full flex items-center justify-center text-2xl ${card.color} bg-opacity-10`}>
                             {card.icon}
                         </div>
+                    </div>
+                ))}
+            </div>
+
+            {/* Active users DAU / WAU / MAU */}
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+                {activeCards.map((card) => (
+                    <div key={card.title} className="bg-white rounded-xl shadow-sm p-6 border border-gray-100">
+                        <p className="text-sm text-gray-500 font-medium">{card.title}</p>
+                        <p className="text-3xl font-bold text-slate-800 mt-2">{card.value}</p>
+                        <p className="text-xs text-gray-400 mt-1">{card.sub}</p>
                     </div>
                 ))}
             </div>
@@ -119,8 +164,8 @@ export default async function AdminOverview() {
                                 <div key={log.id} className="flex justify-between items-center border-b border-gray-50 pb-2">
                                     <div>
                                         <span className={`font-medium text-sm px-2 py-1 rounded-md ${log.action.includes("BAN") ? "bg-red-100 text-red-700" :
-                                                log.action.includes("DELETE") ? "bg-orange-100 text-orange-700" :
-                                                    "bg-blue-100 text-blue-700"
+                                            log.action.includes("DELETE") ? "bg-orange-100 text-orange-700" :
+                                                "bg-blue-100 text-blue-700"
                                             }`}>
                                             {log.action.replace("_", " ")}
                                         </span>
