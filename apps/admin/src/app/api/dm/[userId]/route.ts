@@ -1,0 +1,27 @@
+import { NextRequest, NextResponse } from "next/server";
+import { prisma } from "@/lib/prisma";
+
+export async function DELETE(
+    request: NextRequest,
+    { params }: { params: Promise<{ userId: string }> }
+) {
+    try {
+        const { userId } = await params;
+        const { searchParams } = new URL(request.url);
+        const messageId = searchParams.get("messageId");
+
+        if (!messageId) {
+            return NextResponse.json({ error: "Missing messageId" }, { status: 400 });
+        }
+
+        await prisma.directMessage.update({
+            where: { id: messageId },
+            data: { deletedAt: new Date() },
+        });
+
+        return NextResponse.json({ success: true });
+    } catch (error) {
+        console.error("Failed to delete DM:", error);
+        return NextResponse.json({ error: "Failed to delete DM" }, { status: 500 });
+    }
+}

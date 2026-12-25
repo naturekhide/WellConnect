@@ -10,20 +10,34 @@ export async function GET() {
             orderBy: { createdAt: "desc" },
             include: {
                 reporter: { select: { name: true, username: true } },
-                post: { select: { id: true, content: true, imageUrls: true } },
+                post: { select: { id: true, content: true, imageUrls: true, author: { select: { name: true, username: true } } } },
                 circle: { select: { id: true, name: true } },
-                message: { select: { id: true, content: true } },
-                directMessage: { select: { id: true, content: true } }, // 👈 now a sibling
+                message: {
+                    select: {
+                        id: true,
+                        content: true,
+                        circleId: true,
+                        user: { select: { name: true, username: true } },
+                    }
+                },
+                directMessage: {
+                    select: {
+                        id: true,
+                        content: true,
+                        senderId: true,
+                        receiverId: true,
+                        sender: { select: { name: true, username: true } },
+                    }
+                },
             }
         });
         return NextResponse.json({ reports });
     } catch (error) {
-        console.error("Failed to fetch reports:", error); // 👈 helps in Vercel logs
+        console.error("Failed to fetch reports:", error);
         return NextResponse.json({ error: "Failed to fetch reports" }, { status: 500 });
     }
 }
 
-// 👇 For resolving reports (Delete post or Dismiss)
 export async function PATCH(request: Request) {
     try {
         const { reportId, action } = await request.json();
