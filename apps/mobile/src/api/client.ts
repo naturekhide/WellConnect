@@ -310,9 +310,15 @@ export async function reactToCircleMessage(circleId: string, messageId: string, 
     });
 }
 
-export async function reportContent(data: { postId?: string, circleId?: string, messageId?: string, reason: string }) {
+export async function reportContent(data: {
+    postId?: string;
+    circleId?: string;
+    messageId?: string;
+    directMessageId?: string;
+    reason: string;
+}) {
     return apiFetch("/api/reports", {
         method: "POST",
-        body: JSON.stringify(data)
+        body: JSON.stringify(data),
     });
 }

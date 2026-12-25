@@ -296,6 +296,7 @@ model DirectMessage {
   replyTo    DirectMessage?  @relation("DMReply", fields: [replyToId], references: [id], onDelete: SetNull)
   replies    DirectMessage[] @relation("DMReply")
   deletedAt  DateTime?
+  reports    Report[]
 
   reactions MessageReaction[]
 
@@ -388,6 +389,8 @@ model Report {
   reason      String   // e.g., "Spam", "Harassment", "Hate Speech", "Other"
   status      String   @default("PENDING") // PENDING, RESOLVED, DISMISSED
   createdAt   DateTime @default(now())
+  directMessageId String?
+  directMessage   DirectMessage? @relation(fields: [directMessageId], references: [id], onDelete: Cascade)
 
   @@index([status])
   @@index([createdAt])

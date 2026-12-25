@@ -7,7 +7,7 @@ export async function POST(request: NextRequest) {
     if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
     var body = await request.json();
-    var { postId, circleId, messageId, reason } = body;
+    var { postId, circleId, messageId, directMessageId, reason } = body;
 
     if (!reason) return NextResponse.json({ error: "Reason required" }, { status: 400 });
 
@@ -17,8 +17,9 @@ export async function POST(request: NextRequest) {
             postId: postId || null,
             circleId: circleId || null,
             messageId: messageId || null,
+            directMessageId: directMessageId || null,
             reason: reason,
-        }
+        },
     });
 
     return NextResponse.json({ success: true, report });

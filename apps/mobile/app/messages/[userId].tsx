@@ -23,11 +23,22 @@ import EmojiPicker from "rn-emoji-keyboard";
 import * as ImagePicker from "expo-image-picker";
 import * as DocumentPicker from "expo-document-picker";
 import EventSource from "react-native-sse";
-import { getDMMessages, sendDM, getUserProfile, editDM, deleteDM, uploadImages, reactToMessage, getAuthToken } from "../../src/api/client";
+import {
+    getDMMessages,
+    sendDM,
+    getUserProfile,
+    editDM,
+    deleteDM,
+    uploadImages,
+    reactToMessage,
+    getAuthToken,
+    reportContent,
+} from "../../src/api/client";
 import { useColors, spacing, radius } from "../../src/theme";
 import VoiceNoteButton from "../../components/VoiceNoteButton";
 import AudioMessage from "../../components/AudioMessage";
 import AttachmentButton from "../../components/AttachmentButton";
+import ReportModal from "../../components/ReportModal";
 
 var MY_BUBBLE = "#059669";
 var THEIR_BUBBLE = "#132a25";
@@ -150,7 +161,7 @@ export default function ChatScreen() {
     var [text, setText] = useState("");
     var [sending, setSending] = useState(false);
     var [other, setOther] = useState<any>(null);
-    var [otherIsOnline, setOtherIsOnline] = useState(false); // 👈 NEW
+    var [otherIsOnline, setOtherIsOnline] = useState(false);
     var [pendingAttachment, setPendingAttachment] = useState<{ uri: string, type: "image" | "file", name: string } | null>(null);
     var [replyingTo, setReplyingTo] = useState<any>(null);
     var [editingMessage, setEditingMessage] = useState<any>(null);
@@ -163,6 +174,7 @@ export default function ChatScreen() {
     var typingTimeout = useRef<any>(null);
 
     var scrollRef = useRef<ScrollView>(null);
+    var [reportTarget, setReportTarget] = useState<any>(null);
 
     useEffect(function () {
         loadInitial();
@@ -227,7 +239,7 @@ export default function ChatScreen() {
             var profileRes = await getUserProfile(otherId).catch(() => null);
             if (profileRes) {
                 setOther(profileRes);
-                setOtherIsOnline(profileRes.isOnline || false); // 👈 set presence
+                setOtherIsOnline(profileRes.isOnline || false);
             }
 
             var msgRes = await getDMMessages(otherId).catch((err) => {
@@ -240,7 +252,6 @@ export default function ChatScreen() {
             if (msgRes) {
                 setMessages(msgRes.messages || []);
                 messagesRef.current = msgRes.messages || [];
-                // 👇 Prefer the presence from the DM GET response
                 if (typeof msgRes.otherIsOnline === "boolean") {
                     setOtherIsOnline(msgRes.otherIsOnline);
                 }
@@ -368,7 +379,6 @@ export default function ChatScreen() {
                         <View>
                             <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
                                 <Text style={[styles.headerName, { color: "#fff" }]}>{other.name}</Text>
-                                {/* 👇 Green online dot */}
                                 {otherIsOnline && (
                                     <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: "#10b981" }} />
                                 )}
@@ -573,6 +583,16 @@ export default function ChatScreen() {
                                     </TouchableOpacity>
                                 )}
 
+                                {!menuMessage.isMine && (
+                                    <TouchableOpacity
+                                        style={{ flexDirection: "row", alignItems: "center", padding: 16, borderBottomWidth: 1, borderBottomColor: "#1e293b" }}
+                                        onPress={function () { setReportTarget(menuMessage); setMenuMessage(null); }}
+                                    >
+                                        <Ionicons name="flag-outline" size={22} color="#ef4444" style={{ marginRight: 16 }} />
+                                        <Text style={{ fontSize: 16, color: "#ef4444", fontWeight: "500" }}>Report</Text>
+                                    </TouchableOpacity>
+                                )}
+
                                 <TouchableOpacity
                                     style={{ flexDirection: "row", alignItems: "center", padding: 16 }}
                                     onPress={function () { setMenuMessage(null); }}
@@ -585,6 +605,20 @@ export default function ChatScreen() {
                     </View>
                 </TouchableOpacity>
             </Modal>
+
+            <ReportModal
+                visible={reportTarget !== null}
+                onClose={function () { setReportTarget(null); }}
+                onSubmit={async function (reason) {
+                    try {
+                        await reportContent({ directMessageId: reportTarget.id, reason: reason });
+                        setReportTarget(null);
+                        Alert.alert("Reported", "Thank you. Our moderators will review this message.");
+                    } catch (e) {
+                        Alert.alert("Error", "Failed to submit report.");
+                    }
+                }}
+            />
 
         </KeyboardAvoidingView>
     );

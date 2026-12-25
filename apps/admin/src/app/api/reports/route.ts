@@ -12,7 +12,9 @@ export async function GET() {
                 reporter: { select: { name: true, username: true } },
                 post: { select: { id: true, content: true, imageUrls: true } },
                 circle: { select: { id: true, name: true } },
-                message: { select: { id: true, content: true } }
+                message: { select: { id: true, content: true },
+                directMessage: { select: {id: true, content: true}}
+                }
             }
         });
         return NextResponse.json({ reports });

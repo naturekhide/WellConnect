@@ -8,8 +8,9 @@ type Report = {
     createdAt: string;
     reporter: { name: string; username: string };
     post: { id: string; content: string; imageUrls: string } | null;
-    circle: { name: string } | null;
+    circle: { id: string; name: string } | null;
     message: { content: string } | null;
+    directMessage: { id: string; content: string } | null; // 👈 NEW
 };
 
 export default function ReportsPage() {
@@ -83,6 +84,7 @@ export default function ReportsPage() {
                             {/* What is being reported? */}
                             <div className="bg-gray-50 p-4 rounded-lg mb-4 border border-gray-200">
                                 <p className="text-xs text-gray-500 uppercase font-bold mb-2">Reported Content</p>
+
                                 {report.post && (
                                     <div>
                                         <p className="text-slate-800">{report.post.content}</p>
@@ -91,8 +93,22 @@ export default function ReportsPage() {
                                         )}
                                     </div>
                                 )}
-                                {report.circle && <p className="text-slate-800">Circle: {report.circle.name}</p>}
-                                {report.message && <p className="text-slate-800">Message: "{report.message.content}"</p>}
+
+                                {report.circle && (
+                                    <p className="text-slate-800">Circle: {report.circle.name}</p>
+                                )}
+
+                                {report.message && (
+                                    <p className="text-slate-800">Message: "{report.message.content}"</p>
+                                )}
+
+                                {/* 👇 NEW: DM message content */}
+                                {report.directMessage && (
+                                    <p className="text-slate-800">
+                                        <span className="text-xs text-gray-500 mr-1">DM:</span>
+                                        "{report.directMessage.content}"
+                                    </p>
+                                )}
                             </div>
 
                             {/* Actions */}

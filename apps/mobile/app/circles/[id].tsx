@@ -45,7 +45,7 @@ import {
 import { useColors, spacing, radius } from "../../src/theme";
 import AudioMessage from "../../components/AudioMessage";
 import VoiceNoteButton from "../../components/VoiceNoteButton";
-
+import ReportModal from "../../components/ReportModal";
 
 var REACTIONS = [
     { type: "hug", emoji: "🤗" },
@@ -129,7 +129,6 @@ function SwipeableMessage({ m, colors, onReply, onLongPress }: any) {
                     </View>
                 </TouchableOpacity>
 
-                {/* 👇 REACTION RENDERING BLOCK */}
                 {m.reactions && m.reactions.length > 0 && (
                     <View style={{
                         flexDirection: "row",
@@ -153,6 +152,7 @@ function SwipeableMessage({ m, colors, onReply, onLongPress }: any) {
         </View>
     );
 }
+
 export default function CircleDetailScreen() {
     var router = useRouter();
     var params = useLocalSearchParams();
@@ -175,6 +175,10 @@ export default function CircleDetailScreen() {
     var [editEmoji, setEditEmoji] = useState("");
     var [editDescription, setEditDescription] = useState("");
     var [savingEdit, setSavingEdit] = useState(false);
+
+    // 👇 NEW: circle menu + report circle states
+    var [circleMenuOpen, setCircleMenuOpen] = useState(false);
+    var [reportCircleOpen, setReportCircleOpen] = useState(false);
 
     useEffect(function () { load(); }, [circleId]);
 
@@ -323,7 +327,9 @@ export default function CircleDetailScreen() {
                         <Ionicons name="settings-outline" size={24} color={colors.textPrimary} />
                     </TouchableOpacity>
                 ) : (
-                    <View style={{ width: 32 }} />
+                    <TouchableOpacity onPress={function () { setCircleMenuOpen(true); }} style={styles.backBtn}>
+                        <Ionicons name="ellipsis-vertical" size={24} color={colors.textPrimary} />
+                    </TouchableOpacity>
                 )}
             </View>
 
@@ -558,6 +564,39 @@ export default function CircleDetailScreen() {
                     </ScrollView>
                 </View>
             </Modal>
+
+            {/* 👇 Circle menu (non-creator) */}
+            <Modal visible={circleMenuOpen} transparent animationType="fade" onRequestClose={function () { setCircleMenuOpen(false); }}>
+                <TouchableOpacity style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.5)", justifyContent: "flex-end" }} activeOpacity={1} onPress={function () { setCircleMenuOpen(false); }}>
+                    <View style={{ backgroundColor: colors.surface, borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingBottom: 40, paddingTop: 8 }}>
+                        <TouchableOpacity
+                            style={{ flexDirection: "row", alignItems: "center", padding: 16 }}
+                            onPress={function () { setCircleMenuOpen(false); setReportCircleOpen(true); }}
+                        >
+                            <Ionicons name="flag-outline" size={22} color={colors.danger} style={{ marginRight: 16 }} />
+                            <Text style={{ fontSize: 16, color: colors.danger, fontWeight: "500" }}>Report Circle</Text>
+                        </TouchableOpacity>
+                        <TouchableOpacity style={{ flexDirection: "row", alignItems: "center", padding: 16 }} onPress={function () { setCircleMenuOpen(false); }}>
+                            <Ionicons name="close-outline" size={22} color={colors.textSecondary} style={{ marginRight: 16 }} />
+                            <Text style={{ fontSize: 16, color: colors.textSecondary, fontWeight: "500" }}>Cancel</Text>
+                        </TouchableOpacity>
+                    </View>
+                </TouchableOpacity>
+            </Modal>
+
+            <ReportModal
+                visible={reportCircleOpen}
+                onClose={function () { setReportCircleOpen(false); }}
+                onSubmit={async function (reason) {
+                    try {
+                        await reportContent({ circleId: circleId, reason: reason });
+                        setReportCircleOpen(false);
+                        Alert.alert("Reported", "Thank you. Our moderators will review this circle.");
+                    } catch (e) {
+                        Alert.alert("Error", "Failed to submit report.");
+                    }
+                }}
+            />
         </KeyboardAvoidingView>
     );
 }
@@ -807,6 +846,7 @@ function CircleFeed({ circleId, colors }: any) {
         </View>
     );
 }
+
 function CircleChat({ circleId, colors }: any) {
     var insets = useSafeAreaInsets();
     var [messages, setMessages] = useState<any[]>([]);
@@ -818,6 +858,9 @@ function CircleChat({ circleId, colors }: any) {
     var [menuMessage, setMenuMessage] = useState<any>(null);
     var scrollRef = useRef<ScrollView>(null);
     var messagesRef = useRef<any[]>([]);
+
+    // 👇 NEW: report message state
+    var [reportTarget, setReportTarget] = useState<any>(null);
 
     useEffect(function () {
         loadInitial();
@@ -863,9 +906,8 @@ function CircleChat({ circleId, colors }: any) {
                 }
             });
 
-            // 👇 RECONNECT ON TIMEOUT
             es.addEventListener("close", () => {
-                setTimeout(connect, 1000); // Wait 1 second, reconnect
+                setTimeout(connect, 1000);
             });
         }
 
@@ -905,13 +947,10 @@ function CircleChat({ circleId, colors }: any) {
     var handleReaction = async function (msgId: string, emoji: string) {
         setMenuMessage(null);
         try {
-            // Add a console.log here so we know the button is pressed
             console.log("Reacting to", msgId, "with", emoji);
-
             await reactToCircleMessage(circleId, msgId, emoji);
             loadInitial();
         } catch (e) {
-            // Catch the error and alert us
             Alert.alert("Error", "Could not react to message");
             console.log("Reaction Error:", e);
         }
@@ -1006,7 +1045,6 @@ function CircleChat({ circleId, colors }: any) {
                     <View style={{ backgroundColor: colors.surface, borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingBottom: 40 }}>
                         {menuMessage && (
                             <View>
-                                {/* 👇 PASTE THE EMOJI ROW HERE */}
                                 <View style={{ flexDirection: "row", justifyContent: "space-around", paddingVertical: 16, borderBottomWidth: 1, borderBottomColor: colors.border }}>
                                     {["❤️", "😂", "👍", "😮", "😢"].map(function (emoji) {
                                         return (
@@ -1017,7 +1055,6 @@ function CircleChat({ circleId, colors }: any) {
                                     })}
                                 </View>
 
-                                {/* REPLY BUTTON */}
                                 <TouchableOpacity
                                     style={{ flexDirection: "row", alignItems: "center", padding: 16, borderBottomWidth: 1, borderBottomColor: colors.borderLight }}
                                     onPress={function () { setReplyingTo(menuMessage); setEditingMessage(null); setText(""); setMenuMessage(null); }}
@@ -1025,6 +1062,7 @@ function CircleChat({ circleId, colors }: any) {
                                     <Ionicons name="arrow-undo-outline" size={22} color={colors.textPrimary} style={{ marginRight: 16 }} />
                                     <Text style={{ fontSize: 16, color: colors.textPrimary, fontWeight: "500" }}>Reply</Text>
                                 </TouchableOpacity>
+
                                 {menuMessage.isMine && (Date.now() - new Date(menuMessage.createdAt).getTime() < 15 * 60 * 1000) && (
                                     <TouchableOpacity
                                         style={{ flexDirection: "row", alignItems: "center", padding: 16, borderBottomWidth: 1, borderBottomColor: colors.borderLight }}
@@ -1034,6 +1072,7 @@ function CircleChat({ circleId, colors }: any) {
                                         <Text style={{ fontSize: 16, color: colors.textPrimary, fontWeight: "500" }}>Edit</Text>
                                     </TouchableOpacity>
                                 )}
+
                                 {menuMessage.isMine && (
                                     <TouchableOpacity
                                         style={{ flexDirection: "row", alignItems: "center", padding: 16, borderBottomWidth: 1, borderBottomColor: colors.borderLight }}
@@ -1043,6 +1082,18 @@ function CircleChat({ circleId, colors }: any) {
                                         <Text style={{ fontSize: 16, color: colors.danger, fontWeight: "500" }}>Delete</Text>
                                     </TouchableOpacity>
                                 )}
+
+                                {/* 👇 Report (only if not mine) */}
+                                {!menuMessage.isMine && (
+                                    <TouchableOpacity
+                                        style={{ flexDirection: "row", alignItems: "center", padding: 16, borderBottomWidth: 1, borderBottomColor: colors.borderLight }}
+                                        onPress={function () { setReportTarget(menuMessage); setMenuMessage(null); }}
+                                    >
+                                        <Ionicons name="flag-outline" size={22} color={colors.danger} style={{ marginRight: 16 }} />
+                                        <Text style={{ fontSize: 16, color: colors.danger, fontWeight: "500" }}>Report</Text>
+                                    </TouchableOpacity>
+                                )}
+
                                 <TouchableOpacity
                                     style={{ flexDirection: "row", alignItems: "center", padding: 16 }}
                                     onPress={function () { setMenuMessage(null); }}
@@ -1055,6 +1106,21 @@ function CircleChat({ circleId, colors }: any) {
                     </View>
                 </TouchableOpacity>
             </Modal>
+
+            {/* 👇 Report message modal */}
+            <ReportModal
+                visible={reportTarget !== null}
+                onClose={function () { setReportTarget(null); }}
+                onSubmit={async function (reason) {
+                    try {
+                        await reportContent({ messageId: reportTarget.id, reason: reason });
+                        setReportTarget(null);
+                        Alert.alert("Reported", "Thank you. Our moderators will review this message.");
+                    } catch (e) {
+                        Alert.alert("Error", "Failed to submit report.");
+                    }
+                }}
+            />
         </View>
     );
 }
@@ -1096,7 +1162,6 @@ function CircleMembersList({ circleId, colors }: any) {
 
                 return (
                     <View key={m.id} style={[styles.memberRow, { backgroundColor: colors.surface }]}>
-                        {/* 👇 Avatar with green presence dot */}
                         <View style={{ position: "relative" }}>
                             <View style={[styles.memberAvatar, { backgroundColor: colors.primary }]}>
                                 <Text style={{ color: "#fff", fontWeight: "700" }}>
@@ -1193,5 +1258,5 @@ var styles = StyleSheet.create({
     inputLabel: { fontSize: 13, marginBottom: 6, marginTop: spacing.md },
     input: { borderWidth: 1, borderRadius: radius.md, padding: spacing.md, fontSize: 15 },
     modalBtn: { flex: 1, padding: spacing.md, borderRadius: radius.md, alignItems: "center" },
-    memberOnlineDot: { position: "absolute", bottom: 0, right: 0, width: 12, height: 12, borderRadius: 6, borderWidth: 2, }
+    memberOnlineDot: { position: "absolute", bottom: 0, right: 0, width: 12, height: 12, borderRadius: 6, borderWidth: 2 }
 });
