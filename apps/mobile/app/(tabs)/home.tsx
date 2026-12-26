@@ -43,8 +43,9 @@ export default function HomeScreen() {
     var veryCompact = windowHeight < 680;
     var horizontalPadding = windowWidth < 380 ? spacing.md : spacing.lg;
 
-    var sectionGap = veryCompact ? spacing.xs : compact ? spacing.sm : spacing.md;
-    var cardPadding = veryCompact ? spacing.sm : compact ? spacing.md : spacing.md;
+    // 1. Tightened global section spacing & card padding
+    var sectionGap = veryCompact ? 6 : compact ? 8 : spacing.md;
+    var cardPadding = veryCompact ? 6 : compact ? 8 : spacing.md;
 
     var [selectedMood, setSelectedMood] = useState<any>(null);
     var [submitted, setSubmitted] = useState(false);
@@ -160,7 +161,8 @@ export default function HomeScreen() {
                 style={[
                     styles.content,
                     {
-                        paddingTop: insets.top + spacing.sm,
+                        // 7. Reduced top padding slightly
+                        paddingTop: insets.top + spacing.xs,
                         paddingBottom: Math.max(insets.bottom, spacing.sm),
                         paddingHorizontal: horizontalPadding,
                         gap: sectionGap,
@@ -223,8 +225,9 @@ export default function HomeScreen() {
                                 style={{
                                     backgroundColor: colors.surfaceAlt,
                                     borderRadius: radius.md,
-                                    padding: spacing.sm,
-                                    marginTop: spacing.sm,
+                                    // 4. Reduced support box padding
+                                    padding: veryCompact ? 6 : spacing.sm,
+                                    marginTop: veryCompact ? 4 : spacing.sm,
                                 }}
                             >
                                 <Text style={{ fontSize: 12, color: colors.textSecondary, lineHeight: 18 }}>
@@ -269,7 +272,7 @@ export default function HomeScreen() {
                                         {
                                             backgroundColor: colors.surface,
                                             borderColor: colors.border,
-                                            minHeight: veryCompact ? 60 : compact ? 70 : 80,
+                                            minHeight: veryCompact ? 56 : compact ? 66 : 80,
                                             paddingVertical: cardPadding,
                                         },
                                         isSelected && {
@@ -400,7 +403,8 @@ export default function HomeScreen() {
                         ]}
                     >
                         <TouchableOpacity
-                            style={[styles.inboxRow, { paddingVertical: veryCompact ? spacing.xs : spacing.sm }]}
+                            // 6. Reduced inbox row vertical padding
+                            style={[styles.inboxRow, { paddingVertical: veryCompact ? 4 : 6 }]}
                             onPress={function () { router.push("/my-circles"); }}
                             activeOpacity={0.7}
                         >
@@ -412,7 +416,7 @@ export default function HomeScreen() {
                         <View style={[styles.inboxDivider, { backgroundColor: colors.border }]} />
 
                         <TouchableOpacity
-                            style={[styles.inboxRow, { paddingVertical: veryCompact ? spacing.xs : spacing.sm }]}
+                            style={[styles.inboxRow, { paddingVertical: veryCompact ? 4 : 6 }]}
                             onPress={function () { router.push("/messages"); }}
                             activeOpacity={0.7}
                         >
@@ -444,7 +448,7 @@ var styles = StyleSheet.create({
     container: { flex: 1 },
     loadingContent: { flex: 1, justifyContent: "space-evenly", gap: spacing.md },
     content: { flex: 1, justifyContent: "space-between" },
-    headerSection: { gap: 4 },
+    headerSection: { gap: 2 },
     greeting: { fontWeight: "800", letterSpacing: -0.6 },
     greetingSub: { fontSize: 14, fontWeight: "400", marginTop: 2 },
     section: { width: "100%" },
@@ -468,31 +472,40 @@ var styles = StyleSheet.create({
     moodEmoji: { marginBottom: 2 },
     moodText: { fontSize: 11, fontWeight: "700" },
 
-    submittedBox: { padding: spacing.lg, borderRadius: radius.lg, alignItems: "center" },
+    submittedBox: { paddingVertical: spacing.md, paddingHorizontal: spacing.lg, borderRadius: radius.lg, alignItems: "center" },
     submittedEmoji: { fontSize: 28, marginBottom: 4 },
     submittedText: { fontWeight: "600", fontSize: 15 },
 
-    checkedBox: { padding: spacing.lg, borderRadius: radius.lg, alignItems: "center", borderWidth: 1 },
+    // 2. Tightened checked-in box
+    checkedBox: {
+        paddingVertical: spacing.sm,
+        paddingHorizontal: spacing.md,
+        borderRadius: radius.lg,
+        alignItems: "center",
+        borderWidth: 1,
+    },
     checkedText: { fontSize: 14, textAlign: "center", fontWeight: "500" },
 
-    sectionTitle: { fontSize: 14, fontWeight: "700", marginBottom: spacing.xs },
+    sectionTitle: { fontSize: 14, fontWeight: "700", marginBottom: 4 },
 
     weekRow: { flexDirection: "row", gap: spacing.sm },
     weekCard: { flex: 1, borderRadius: radius.lg, alignItems: "center", justifyContent: "center", borderWidth: 1, ...shadow.sm },
-    weekEmoji: { fontSize: 20, marginBottom: 2 },
-    weekNumber: { fontSize: 20, fontWeight: "800" },
+    weekEmoji: { fontSize: 18, marginBottom: 1 },
+    weekNumber: { fontSize: 19, fontWeight: "800" },
     weekLabel: { fontSize: 10, marginTop: 1, fontWeight: "500" },
 
-    wellbeingCard: { borderRadius: radius.lg, borderWidth: 1, gap: spacing.xs, ...shadow.sm },
+    // 3. Compact wellbeing card
+    wellbeingCard: { borderRadius: radius.lg, borderWidth: 1, gap: 2, ...shadow.sm },
     wellbeingRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
     wellbeingLabel: { fontSize: 13 },
     wellbeingValue: { fontSize: 14, fontWeight: "700" },
-    progressBar: { height: 6, borderRadius: 3, overflow: "hidden", marginVertical: 2 },
+    progressBar: { height: 5, borderRadius: 3, overflow: "hidden", marginVertical: 1 },
     progressFill: { height: "100%", borderRadius: 3 },
 
     quickRow: { flexDirection: "row", gap: spacing.md },
     quickCard: { flex: 1, borderRadius: radius.lg, alignItems: "center", justifyContent: "center", borderWidth: 1, ...shadow.sm },
-    quickEmoji: { fontSize: 22, marginBottom: 3 },
+    // 5. Tightened quick card emoji margin
+    quickEmoji: { fontSize: 20, marginBottom: 1 },
     quickTitle: { fontSize: 14, fontWeight: "700" },
 
     inboxCard: {
