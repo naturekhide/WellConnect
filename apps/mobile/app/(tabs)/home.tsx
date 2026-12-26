@@ -386,34 +386,46 @@ export default function HomeScreen() {
                     </View>
                 </View>
 
-                {/* INBOX */}
+                {/* INBOX (combined card so both rows fit without scrolling) */}
                 <View style={styles.section}>
                     <Text style={[styles.sectionTitle, { color: colors.textSecondary }]}>Inbox</Text>
 
-                    <TouchableOpacity
-                        style={[styles.inboxRow, { backgroundColor: colors.surface, borderColor: colors.border, paddingVertical: cardPadding }]}
-                        onPress={function () { router.push("/my-circles"); }}
-                        activeOpacity={0.7}
+                    <View
+                        style={[
+                            styles.inboxCard,
+                            {
+                                backgroundColor: colors.surface,
+                                borderColor: colors.border,
+                            },
+                        ]}
                     >
-                        <Text style={styles.inboxEmoji}>🌿</Text>
-                        <Text style={[styles.inboxTitle, { color: colors.textPrimary }]}>My Circles</Text>
-                        <Text style={[styles.inboxArrow, { color: colors.textTertiary }]}>›</Text>
-                    </TouchableOpacity>
+                        <TouchableOpacity
+                            style={[styles.inboxRow, { paddingVertical: veryCompact ? spacing.xs : spacing.sm }]}
+                            onPress={function () { router.push("/my-circles"); }}
+                            activeOpacity={0.7}
+                        >
+                            <Text style={styles.inboxEmoji}>🌿</Text>
+                            <Text style={[styles.inboxTitle, { color: colors.textPrimary }]}>My Circles</Text>
+                            <Text style={[styles.inboxArrow, { color: colors.textTertiary }]}>›</Text>
+                        </TouchableOpacity>
 
-                    <TouchableOpacity
-                        style={[styles.inboxRow, { backgroundColor: colors.surface, borderColor: colors.border, paddingVertical: cardPadding, marginTop: spacing.sm }]}
-                        onPress={function () { router.push("/messages"); }}
-                        activeOpacity={0.7}
-                    >
-                        <Text style={styles.inboxEmoji}>💬</Text>
-                        <Text style={[styles.inboxTitle, { color: colors.textPrimary }]}>Messages</Text>
-                        {unreadDMs > 0 && (
-                            <View style={[styles.badge, { backgroundColor: colors.primary }]}>
-                                <Text style={styles.badgeText}>{unreadDMs}</Text>
-                            </View>
-                        )}
-                        <Text style={[styles.inboxArrow, { color: colors.textTertiary }]}>›</Text>
-                    </TouchableOpacity>
+                        <View style={[styles.inboxDivider, { backgroundColor: colors.border }]} />
+
+                        <TouchableOpacity
+                            style={[styles.inboxRow, { paddingVertical: veryCompact ? spacing.xs : spacing.sm }]}
+                            onPress={function () { router.push("/messages"); }}
+                            activeOpacity={0.7}
+                        >
+                            <Text style={styles.inboxEmoji}>💬</Text>
+                            <Text style={[styles.inboxTitle, { color: colors.textPrimary }]}>Messages</Text>
+                            {unreadDMs > 0 && (
+                                <View style={[styles.badge, { backgroundColor: colors.primary }]}>
+                                    <Text style={styles.badgeText}>{unreadDMs}</Text>
+                                </View>
+                            )}
+                            <Text style={[styles.inboxArrow, { color: colors.textTertiary }]}>›</Text>
+                        </TouchableOpacity>
+                    </View>
                 </View>
 
             </View>
@@ -483,7 +495,22 @@ var styles = StyleSheet.create({
     quickEmoji: { fontSize: 22, marginBottom: 3 },
     quickTitle: { fontSize: 14, fontWeight: "700" },
 
-    inboxRow: { flexDirection: "row", alignItems: "center", gap: spacing.md, paddingHorizontal: spacing.lg, borderRadius: radius.lg, borderWidth: 1, ...shadow.sm },
+    inboxCard: {
+        borderRadius: radius.lg,
+        borderWidth: 1,
+        overflow: "hidden",
+        ...shadow.sm,
+    },
+    inboxRow: {
+        flexDirection: "row",
+        alignItems: "center",
+        gap: spacing.md,
+        paddingHorizontal: spacing.lg,
+    },
+    inboxDivider: {
+        height: StyleSheet.hairlineWidth,
+        marginHorizontal: spacing.lg,
+    },
     inboxEmoji: { fontSize: 20 },
     inboxTitle: { flex: 1, fontSize: 14, fontWeight: "600" },
     badge: { minWidth: 20, height: 20, borderRadius: 10, alignItems: "center", justifyContent: "center", paddingHorizontal: 6 },
