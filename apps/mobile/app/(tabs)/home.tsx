@@ -57,9 +57,6 @@ export default function HomeScreen() {
     var [unreadDMs, setUnreadDMs] = useState(0);
     var [loading, setLoading] = useState(true);
 
-    // 👇 TEMPORARY debug state
-    var [debugInfo, setDebugInfo] = useState<string>("");
-
     useEffect(function () {
         loadAll();
     }, []);
@@ -79,21 +76,17 @@ export default function HomeScreen() {
                 setInsight(ins[0]);
             }
 
-            // 👇 TEMPORARY debug fetch for emotion insight
+            // emotion insight from journal
             try {
                 var token = getAuthToken();
                 var emoRes = await fetch(API_URL + "/api/insights/emotion", {
                     headers: { Authorization: "Bearer " + (token || "") },
                 });
-                var emoText = await emoRes.text();
-                setDebugInfo("status " + emoRes.status + " · " + emoText.substring(0, 180));
                 if (emoRes.ok) {
-                    var emoData = JSON.parse(emoText);
+                    var emoData = await emoRes.json();
                     if (emoData.hasInsight) setEmotionInsight(emoData);
                 }
-            } catch (e: any) {
-                setDebugInfo("error: " + e.message);
-            }
+            } catch (e) { }
 
             var j = await getJournal();
             setJournalCount(j.length);
@@ -174,15 +167,6 @@ export default function HomeScreen() {
                     },
                 ]}
             >
-                {/* 👇 TEMPORARY debug bar */}
-                {debugInfo ? (
-                    <View style={{ backgroundColor: "#1e293b", padding: 8, borderRadius: 8 }}>
-                        <Text style={{ color: "#fff", fontSize: 10 }} selectable numberOfLines={5}>
-                            {debugInfo}
-                        </Text>
-                    </View>
-                ) : null}
-
                 {/* GREETING */}
                 <View style={styles.headerSection}>
                     <Text
