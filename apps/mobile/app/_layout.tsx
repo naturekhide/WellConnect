@@ -9,7 +9,6 @@ import { useThemeStore } from "../src/store/themeStore";
 import { loadToken } from "../src/api/client";
 import { registerForPushNotifications } from "../src/push";
 
-// 👇 Configure how notifications appear when the app is in the foreground
 Notifications.setNotificationHandler({
     handleNotification: async () => ({
         shouldShowAlert: true,
@@ -25,7 +24,6 @@ export default function RootLayout() {
     var { mode, loadTheme } = useThemeStore();
     var router = useRouter();
 
-    // 👇 Track if we've finished the initial setup
     var [isReady, setIsReady] = useState(false);
 
     useEffect(function () {
@@ -34,15 +32,13 @@ export default function RootLayout() {
             await loadToken();
             await checkAuth();
 
-            // 👇 Check onboarding status
             var hasSeenOnboarding = await AsyncStorage.getItem("hasSeenOnboarding");
 
-            // If they are logged in and haven't seen onboarding, redirect
             if (isAuthenticated && !hasSeenOnboarding) {
                 router.replace("/onboarding");
             }
 
-            setIsReady(true); // 👈 Ready to render the app
+            setIsReady(true);
         })();
     }, []);
 
@@ -53,6 +49,18 @@ export default function RootLayout() {
     }, [isAuthenticated]);
 
     useEffect(function () {
+        if (!isReady) return;
+
+        // Cold start: app opened from a notification
+        Notifications.getLastNotificationResponseAsync().then(function (response) {
+            if (!response) return;
+            var link = response.notification.request.content.data?.link;
+            if (link && typeof link === "string") {
+                router.push(link as any);
+            }
+        });
+
+        // Warm start: app already open
         var subscription = Notifications.addNotificationResponseReceivedListener(function (response) {
             var link = response.notification.request.content.data?.link;
             if (link && typeof link === "string") {
@@ -61,9 +69,8 @@ export default function RootLayout() {
         });
 
         return function () { subscription.remove(); };
-    }, []);
+    }, [isReady]);
 
-    // 👇 Don't render anything until we've checked onboarding
     if (!isReady) {
         return null;
     }

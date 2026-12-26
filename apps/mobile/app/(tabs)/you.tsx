@@ -1,10 +1,28 @@
 import { useEffect, useState } from "react";
-import { View, Text, StyleSheet, TouchableOpacity, ScrollView, RefreshControl, Alert, ActivityIndicator, TextInput, Linking } from "react-native";
+import {
+    View,
+    Text,
+    StyleSheet,
+    TouchableOpacity,
+    ScrollView,
+    RefreshControl,
+    Alert,
+    ActivityIndicator,
+    TextInput,
+    Linking,
+} from "react-native";
 import { useRouter } from "expo-router";
 import * as FileSystem from "expo-file-system/legacy";
 import * as Sharing from "expo-sharing";
 import { useAuthStore } from "../../src/store/authStore";
-import { getMoodStats, getJournal, getGoals, apiFetch, getAuthToken } from "../../src/api/client";
+import {
+    getMoodStats,
+    getJournal,
+    getGoals,
+    getAuthToken,
+    getProfile,
+    updateProfile,
+} from "../../src/api/client";
 import { Skeleton } from "../../src/components";
 import { useColors, spacing, radius, shadow } from "../../src/theme";
 
@@ -13,17 +31,26 @@ const API_URL = process.env.EXPO_PUBLIC_API_URL || "https://well-connect-web.ver
 export default function YouScreen() {
     var router = useRouter();
     var colors = useColors();
-    var { user, logout } = useAuthStore();
+    var { user, logout, setUser } = useAuthStore() as any;
+
     var [stats, setStats] = useState<any>(null);
+    var [profile, setProfile] = useState<any>(null);
     var [journalCount, setJournalCount] = useState(0);
     var [goalCount, setGoalCount] = useState(0);
     var [loading, setLoading] = useState(true);
     var [refreshing, setRefreshing] = useState(false);
+
+    // Edit profile state
+    var [editing, setEditing] = useState(false);
+    var [editName, setEditName] = useState("");
+    var [editUsername, setEditUsername] = useState("");
+    var [savingProfile, setSavingProfile] = useState(false);
+
     var [downloadingPdf, setDownloadingPdf] = useState(false);
     var [downloadingJson, setDownloadingJson] = useState(false);
     var [deleting, setDeleting] = useState(false);
 
-    // 🚨 Linktree States
+    // Linktree states
     var [links, setLinks] = useState<any[]>([]);
     var [showAddLink, setShowAddLink] = useState(false);
     var [newLinkTitle, setNewLinkTitle] = useState("");
@@ -36,10 +63,21 @@ export default function YouScreen() {
         try {
             var s = await getMoodStats();
             setStats(s);
+
             var j = await getJournal();
             setJournalCount(j.length);
+
             var g = await getGoals();
             setGoalCount(g.length);
+
+            try {
+                var p = await getProfile();
+                if (p) {
+                    setProfile(p);
+                    setEditName(p.name || "");
+                    setEditUsername(p.username || "");
+                }
+            } catch (e) { }
 
             if (user?.id) {
                 fetchLinks(user.id);
@@ -52,13 +90,39 @@ export default function YouScreen() {
         try {
             var token = getAuthToken();
             var r = await fetch(`${API_URL}/api/users/${userId}/links`, {
-                headers: token ? { Authorization: `Bearer ${token}` } : {}
+                headers: token ? { Authorization: `Bearer ${token}` } : {},
             });
             if (r.ok) {
                 var data = await r.json();
                 setLinks(data.links || []);
             }
         } catch (e) { }
+    };
+
+    var handleSaveProfile = async function () {
+        if (!editName.trim()) {
+            Alert.alert("Error", "Name cannot be empty");
+            return;
+        }
+        setSavingProfile(true);
+        try {
+            var updated = await updateProfile({
+                name: editName.trim(),
+                username: editUsername.trim() || undefined,
+            });
+            setProfile(updated);
+            if (setUser && updated) {
+                setUser({
+                    ...(user || {}),
+                    name: updated.name,
+                    username: updated.username,
+                });
+            }
+            setEditing(false);
+        } catch (e: any) {
+            Alert.alert("Error", e?.message || "Could not update profile");
+        }
+        setSavingProfile(false);
     };
 
     var handleAddLink = async function () {
@@ -102,14 +166,14 @@ export default function YouScreen() {
                         var token = getAuthToken();
                         var r = await fetch(`${API_URL}/api/users/${user?.id}/links?linkId=${linkId}`, {
                             method: "DELETE",
-                            headers: token ? { Authorization: `Bearer ${token}` } : {}
+                            headers: token ? { Authorization: `Bearer ${token}` } : {},
                         });
                         if (r.ok) {
                             setLinks(links.filter((l) => l.id !== linkId));
                         }
                     } catch (e) { }
-                }
-            }
+                },
+            },
         ]);
     };
 
@@ -130,7 +194,7 @@ export default function YouScreen() {
             var fileUri = FileSystem.documentDirectory + "wellconnect-report.pdf";
             var token = getAuthToken();
             var res = await FileSystem.downloadAsync(`${API_URL}/api/users/export-pdf`, fileUri, {
-                headers: token ? { Authorization: `Bearer ${token}` } : {}
+                headers: token ? { Authorization: `Bearer ${token}` } : {},
             });
             if (res.status === 200) {
                 await Sharing.shareAsync(res.uri);
@@ -149,7 +213,7 @@ export default function YouScreen() {
             var fileUri = FileSystem.documentDirectory + "wellconnect-data.json";
             var token = getAuthToken();
             var res = await FileSystem.downloadAsync(`${API_URL}/api/users/export`, fileUri, {
-                headers: token ? { Authorization: `Bearer ${token}` } : {}
+                headers: token ? { Authorization: `Bearer ${token}` } : {},
             });
             if (res.status === 200) {
                 await Sharing.shareAsync(res.uri);
@@ -177,7 +241,7 @@ export default function YouScreen() {
                             var token = getAuthToken();
                             var res = await fetch(`${API_URL}/api/users/delete`, {
                                 method: "DELETE",
-                                headers: token ? { Authorization: `Bearer ${token}` } : {}
+                                headers: token ? { Authorization: `Bearer ${token}` } : {},
                             });
                             if (res.ok) {
                                 await logout();
@@ -190,8 +254,8 @@ export default function YouScreen() {
                             Alert.alert("Error", "An error occurred.");
                             setDeleting(false);
                         }
-                    }
-                }
+                    },
+                },
             ]
         );
     };
@@ -210,19 +274,77 @@ export default function YouScreen() {
         );
     }
 
+    var displayName = profile?.name || user?.name || "Friend";
+    var displayUsername = profile?.username || user?.username || "user";
+    var displayEmail = profile?.email || user?.email || "";
+
     return (
         <View style={[styles.container, { backgroundColor: colors.background }]}>
             <ScrollView
                 contentContainerStyle={styles.content}
-                refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[colors.primary]} tintColor={colors.primary} />}
+                refreshControl={
+                    <RefreshControl
+                        refreshing={refreshing}
+                        onRefresh={onRefresh}
+                        colors={[colors.primary]}
+                        tintColor={colors.primary}
+                    />
+                }
             >
                 <View style={styles.profileHeader}>
                     <View style={[styles.avatar, { backgroundColor: colors.primary }]}>
-                        <Text style={styles.avatarText}>{user?.name?.charAt(0) || "U"}</Text>
+                        <Text style={styles.avatarText}>{displayName?.charAt(0) || "U"}</Text>
                     </View>
-                    <Text style={[styles.name, { color: colors.textPrimary }]}>{user?.name || "Friend"}</Text>
-                    <Text style={[styles.username, { color: colors.textSecondary }]}>@{user?.username || "user"}</Text>
+                    <Text style={[styles.name, { color: colors.textPrimary }]}>{displayName}</Text>
+                    <Text style={[styles.username, { color: colors.textSecondary }]}>@{displayUsername}</Text>
+                    {displayEmail ? (
+                        <Text style={[styles.email, { color: colors.textTertiary }]}>{displayEmail}</Text>
+                    ) : null}
+
+                    <TouchableOpacity
+                        onPress={function () { setEditing(!editing); }}
+                        style={[styles.editProfileBtn, { borderColor: colors.border, backgroundColor: colors.surface }]}
+                    >
+                        <Text style={{ color: colors.primary, fontWeight: "600", fontSize: 13 }}>
+                            {editing ? "Cancel" : "Edit Profile"}
+                        </Text>
+                    </TouchableOpacity>
                 </View>
+
+                {editing && (
+                    <View style={[styles.editCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+                        <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>Name</Text>
+                        <TextInput
+                            value={editName}
+                            onChangeText={setEditName}
+                            placeholder="Your name"
+                            placeholderTextColor={colors.textTertiary}
+                            style={[styles.input, { backgroundColor: colors.background, color: colors.textPrimary, borderColor: colors.border }]}
+                        />
+
+                        <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>Username</Text>
+                        <TextInput
+                            value={editUsername}
+                            onChangeText={setEditUsername}
+                            placeholder="username"
+                            autoCapitalize="none"
+                            placeholderTextColor={colors.textTertiary}
+                            style={[styles.input, { backgroundColor: colors.background, color: colors.textPrimary, borderColor: colors.border }]}
+                        />
+
+                        <TouchableOpacity
+                            onPress={handleSaveProfile}
+                            disabled={savingProfile}
+                            style={[styles.saveBtn, { backgroundColor: colors.primary }]}
+                        >
+                            {savingProfile ? (
+                                <ActivityIndicator size="small" color="#fff" />
+                            ) : (
+                                <Text style={{ color: "#fff", fontWeight: "600" }}>Save Changes</Text>
+                            )}
+                        </TouchableOpacity>
+                    </View>
+                )}
 
                 <View style={styles.statsRow}>
                     <View style={[styles.statCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
@@ -249,7 +371,7 @@ export default function YouScreen() {
                     </View>
                 )}
 
-                {/* 🚨 MOBILE LINKS SECTION */}
+                {/* YOUR LINKS */}
                 <Text style={[styles.sectionTitle, { color: colors.textSecondary }]}>Your Links</Text>
                 <View style={[styles.menu, { backgroundColor: colors.surface, borderColor: colors.border }]}>
                     {links.map(function (link: any) {
@@ -270,9 +392,8 @@ export default function YouScreen() {
                         );
                     })}
 
-                    {/* Add Link Button */}
                     <TouchableOpacity
-                        style={[styles.menuItem, { borderBottomWidth: links.length > 0 ? 1 : 0 }]}
+                        style={[styles.menuItem, { borderBottomWidth: links.length > 0 ? 1 : 0, borderBottomColor: colors.borderLight }]}
                         onPress={function () { setShowAddLink(!showAddLink); }}
                     >
                         <Text style={styles.menuIcon}>➕</Text>
@@ -281,7 +402,6 @@ export default function YouScreen() {
                         </View>
                     </TouchableOpacity>
 
-                    {/* Add Link Form */}
                     {showAddLink && (
                         <View style={{ padding: spacing.md, gap: spacing.sm }}>
                             <TextInput
@@ -303,17 +423,17 @@ export default function YouScreen() {
                                 disabled={savingLink}
                                 style={[styles.saveBtn, { backgroundColor: colors.primary }]}
                             >
-                                <Text style={{ color: "#fff", fontWeight: "600" }}>{savingLink ? "Saving..." : "Save Link"}</Text>
+                                <Text style={{ color: "#fff", fontWeight: "600" }}>
+                                    {savingLink ? "Saving..." : "Save Link"}
+                                </Text>
                             </TouchableOpacity>
                         </View>
                     )}
                 </View>
 
-                {/* ACCOUNT SECTION */}
+                {/* ACCOUNT */}
                 <Text style={[styles.sectionTitle, { color: colors.textSecondary }]}>Account</Text>
                 <View style={[styles.menu, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-
-                    {/* 👇 NEW: ACHIEVEMENTS */}
                     <TouchableOpacity style={[styles.menuItem, { borderBottomColor: colors.borderLight }]} onPress={function () { router.push("/achievements"); }}>
                         <Text style={styles.menuIcon}>🏆</Text>
                         <View style={styles.menuContent}>
@@ -322,7 +442,6 @@ export default function YouScreen() {
                         <Text style={[styles.menuArrow, { color: colors.textTertiary }]}>›</Text>
                     </TouchableOpacity>
 
-                    {/* 👇 NEW: NOTIFICATIONS */}
                     <TouchableOpacity style={[styles.menuItem, { borderBottomColor: colors.borderLight }]} onPress={function () { router.push("/notifications"); }}>
                         <Text style={styles.menuIcon}>🔔</Text>
                         <View style={styles.menuContent}>
@@ -334,7 +453,9 @@ export default function YouScreen() {
                     <TouchableOpacity style={[styles.menuItem, { borderBottomColor: colors.borderLight }]} onPress={handleDownloadJson} disabled={downloadingJson}>
                         <Text style={styles.menuIcon}>📥</Text>
                         <View style={styles.menuContent}>
-                            <Text style={[styles.menuText, { color: colors.textPrimary }]}>{downloadingJson ? "Preparing..." : "Download Data (JSON)"}</Text>
+                            <Text style={[styles.menuText, { color: colors.textPrimary }]}>
+                                {downloadingJson ? "Preparing..." : "Download Data (JSON)"}
+                            </Text>
                         </View>
                         {downloadingJson ? <ActivityIndicator size="small" color={colors.primary} /> : <Text style={[styles.menuArrow, { color: colors.textTertiary }]}>›</Text>}
                     </TouchableOpacity>
@@ -342,7 +463,9 @@ export default function YouScreen() {
                     <TouchableOpacity style={[styles.menuItem, { borderBottomColor: colors.borderLight }]} onPress={handleDownloadPdf} disabled={downloadingPdf}>
                         <Text style={styles.menuIcon}>📄</Text>
                         <View style={styles.menuContent}>
-                            <Text style={[styles.menuText, { color: colors.textPrimary }]}>{downloadingPdf ? "Generating..." : "Download Report (PDF)"}</Text>
+                            <Text style={[styles.menuText, { color: colors.textPrimary }]}>
+                                {downloadingPdf ? "Generating..." : "Download Report (PDF)"}
+                            </Text>
                         </View>
                         {downloadingPdf ? <ActivityIndicator size="small" color={colors.primary} /> : <Text style={[styles.menuArrow, { color: colors.textTertiary }]}>›</Text>}
                     </TouchableOpacity>
@@ -363,11 +486,12 @@ export default function YouScreen() {
                         <Text style={[styles.menuArrow, { color: colors.textTertiary }]}>›</Text>
                     </TouchableOpacity>
 
-                    {/* 👇 NEW: DELETE ACCOUNT */}
                     <TouchableOpacity style={[styles.menuItem, styles.lastMenuItem]} onPress={handleDeleteAccount} disabled={deleting}>
                         <Text style={styles.menuIcon}>🗑️</Text>
                         <View style={styles.menuContent}>
-                            <Text style={[styles.menuText, { color: colors.danger }]}>{deleting ? "Deleting..." : "Delete Account"}</Text>
+                            <Text style={[styles.menuText, { color: colors.danger }]}>
+                                {deleting ? "Deleting..." : "Delete Account"}
+                            </Text>
                         </View>
                         {deleting && <ActivityIndicator size="small" color={colors.danger} />}
                     </TouchableOpacity>
@@ -392,6 +516,22 @@ var styles = StyleSheet.create({
     avatarText: { fontSize: 36, fontWeight: "700", color: "#fff" },
     name: { fontSize: 22, fontWeight: "700" },
     username: { fontSize: 14, marginTop: 2 },
+    email: { fontSize: 12, marginTop: 4 },
+    editProfileBtn: {
+        marginTop: spacing.sm,
+        paddingVertical: 6,
+        paddingHorizontal: 14,
+        borderRadius: radius.full || 20,
+        borderWidth: 1,
+    },
+    editCard: {
+        borderRadius: radius.lg,
+        borderWidth: 1,
+        padding: spacing.md,
+        gap: spacing.xs,
+        ...shadow.sm,
+    },
+    fieldLabel: { fontSize: 12, fontWeight: "600", marginTop: 4 },
     statsRow: { flexDirection: "row", gap: spacing.sm },
     statCard: { flex: 1, borderRadius: radius.lg, padding: spacing.md, alignItems: "center", borderWidth: 1, ...shadow.sm },
     statNumber: { fontSize: 22, fontWeight: "700" },

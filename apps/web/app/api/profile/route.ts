@@ -1,14 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { auth } from "@/lib/auth";
+import { getCurrentUserId } from "@/lib/get-user";
 
-export async function GET() {
-    var session = await auth();
-    if (!session?.user) {
+export const dynamic = "force-dynamic";
+
+export async function GET(request: NextRequest) {
+    var userId = await getCurrentUserId(request);
+    if (!userId) {
         return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
-
-    var userId = (session.user as any).id;
 
     var user = await prisma.user.findUnique({
         where: { id: userId },
@@ -30,12 +30,11 @@ export async function GET() {
 }
 
 export async function PUT(request: NextRequest) {
-    var session = await auth();
-    if (!session?.user) {
+    var userId = await getCurrentUserId(request);
+    if (!userId) {
         return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    var userId = (session.user as any).id;
     var body = await request.json();
     var { name, username } = body;
 

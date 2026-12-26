@@ -322,3 +322,15 @@ export async function reportContent(data: {
         body: JSON.stringify(data),
     });
 }
+
+// ━━━━━ Profile ━━━━━
+export async function getProfile() {
+    return apiFetch("/api/profile");
+}
+
+export async function updateProfile(data: { name?: string; username?: string }) {
+    return apiFetch("/api/profile", {
+        method: "PUT",
+        body: JSON.stringify(data),
+    });
+}

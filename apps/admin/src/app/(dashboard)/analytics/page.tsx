@@ -28,7 +28,7 @@ export default function AnalyticsPage() {
         fetch("/api/analytics")
             .then(r => r.json())
             .then(d => { if (!d.error) setData(d); })
-            .catch(() => {})
+            .catch(() => { })
             .finally(() => setLoading(false));
     }, []);
 
