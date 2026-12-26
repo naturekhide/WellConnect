@@ -51,11 +51,14 @@ export default function HomeScreen() {
     var [checkedToday, setCheckedToday] = useState(false);
     var [stats, setStats] = useState<any>(null);
     var [insight, setInsight] = useState<any>(null);
-    var [emotionInsight, setEmotionInsight] = useState<any>(null); // 👈 NEW
+    var [emotionInsight, setEmotionInsight] = useState<any>(null);
     var [journalCount, setJournalCount] = useState(0);
     var [goalCount, setGoalCount] = useState(0);
     var [unreadDMs, setUnreadDMs] = useState(0);
     var [loading, setLoading] = useState(true);
+
+    // 👇 TEMPORARY debug state
+    var [debugInfo, setDebugInfo] = useState<string>("");
 
     useEffect(function () {
         loadAll();
@@ -76,17 +79,21 @@ export default function HomeScreen() {
                 setInsight(ins[0]);
             }
 
-            // 👇 NEW: emotion insight from journal
+            // 👇 TEMPORARY debug fetch for emotion insight
             try {
                 var token = getAuthToken();
                 var emoRes = await fetch(API_URL + "/api/insights/emotion", {
                     headers: { Authorization: "Bearer " + (token || "") },
                 });
+                var emoText = await emoRes.text();
+                setDebugInfo("status " + emoRes.status + " · " + emoText.substring(0, 180));
                 if (emoRes.ok) {
-                    var emoData = await emoRes.json();
+                    var emoData = JSON.parse(emoText);
                     if (emoData.hasInsight) setEmotionInsight(emoData);
                 }
-            } catch (e) { }
+            } catch (e: any) {
+                setDebugInfo("error: " + e.message);
+            }
 
             var j = await getJournal();
             setJournalCount(j.length);
@@ -167,6 +174,15 @@ export default function HomeScreen() {
                     },
                 ]}
             >
+                {/* 👇 TEMPORARY debug bar */}
+                {debugInfo ? (
+                    <View style={{ backgroundColor: "#1e293b", padding: 8, borderRadius: 8 }}>
+                        <Text style={{ color: "#fff", fontSize: 10 }} selectable numberOfLines={5}>
+                            {debugInfo}
+                        </Text>
+                    </View>
+                ) : null}
+
                 {/* GREETING */}
                 <View style={styles.headerSection}>
                     <Text
@@ -189,7 +205,7 @@ export default function HomeScreen() {
                     </Text>
                 </View>
 
-                {/* 👇 NEW: AI EMOTION INSIGHT CARD */}
+                {/* AI EMOTION INSIGHT CARD */}
                 {emotionInsight && (
                     <View
                         style={[
@@ -437,7 +453,6 @@ var styles = StyleSheet.create({
     greetingSub: { fontSize: 14, fontWeight: "400", marginTop: 2 },
     section: { width: "100%" },
 
-    // 👇 NEW emotion insight card style
     emotionInsightCard: {
         borderRadius: radius.lg,
         borderWidth: 1,
