@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUserId } from "@/lib/get-user";
-import { classifySentiment } from "@/lib/ai";
+import { classifySentiment, analyzeEmotion } from "@/lib/ai";
 import { sendPushNotification } from "@/lib/push";
 
 export const dynamic = "force-dynamic";
@@ -31,9 +31,14 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({ error: "Content required" }, { status: 400 });
     }
 
-    // ─── 1. RUN AI SENTIMENT ANALYSIS ───
+    // ─── 1. RUN AI SENTIMENT + EMOTION ANALYSIS ───
     var ai = await classifySentiment(content);
     var sentimentLabel = ai.sentiment;
+
+    var emotion = await analyzeEmotion(content).catch(() => ({
+        dominant: "neutral",
+        scores: {},
+    }));
 
     // ─── 2. SAVE ENTRY ───
     var journal = await prisma.journalEntry.create({
@@ -41,6 +46,7 @@ export async function POST(request: NextRequest) {
             content: content.trim(),
             userId: userId,
             sentiment: sentimentLabel,
+            dominantEmotion: emotion.dominant,
         },
     });
 

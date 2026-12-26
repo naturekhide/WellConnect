@@ -4,7 +4,6 @@ import {
     Text,
     StyleSheet,
     TouchableOpacity,
-    RefreshControl,
     useWindowDimensions,
 } from "react-native";
 import { useRouter } from "expo-router";
@@ -18,10 +17,13 @@ import {
     getJournal,
     getGoals,
     getDMUnreadCount,
+    getAuthToken,
 } from "../../src/api/client";
 import { Skeleton } from "../../src/components";
 import { tapSuccess } from "../../src/haptics";
 import { useColors, spacing, radius, shadow } from "../../src/theme";
+
+var API_URL = "https://well-connect-web.vercel.app";
 
 var moodOptions = [
     { emoji: "😊", label: "thriving", text: "Good", score: 9, color: "#10b981" },
@@ -37,7 +39,6 @@ export default function HomeScreen() {
     var { height: windowHeight, width: windowWidth } = useWindowDimensions();
     var { user } = useAuthStore();
 
-    // Responsive layout
     var compact = windowHeight < 760;
     var veryCompact = windowHeight < 680;
     var horizontalPadding = windowWidth < 380 ? spacing.md : spacing.lg;
@@ -50,11 +51,11 @@ export default function HomeScreen() {
     var [checkedToday, setCheckedToday] = useState(false);
     var [stats, setStats] = useState<any>(null);
     var [insight, setInsight] = useState<any>(null);
+    var [emotionInsight, setEmotionInsight] = useState<any>(null); // 👈 NEW
     var [journalCount, setJournalCount] = useState(0);
     var [goalCount, setGoalCount] = useState(0);
     var [unreadDMs, setUnreadDMs] = useState(0);
     var [loading, setLoading] = useState(true);
-    var [refreshing, setRefreshing] = useState(false);
 
     useEffect(function () {
         loadAll();
@@ -75,6 +76,18 @@ export default function HomeScreen() {
                 setInsight(ins[0]);
             }
 
+            // 👇 NEW: emotion insight from journal
+            try {
+                var token = getAuthToken();
+                var emoRes = await fetch(API_URL + "/api/insights/emotion", {
+                    headers: { Authorization: "Bearer " + (token || "") },
+                });
+                if (emoRes.ok) {
+                    var emoData = await emoRes.json();
+                    if (emoData.hasInsight) setEmotionInsight(emoData);
+                }
+            } catch (e) { }
+
             var j = await getJournal();
             setJournalCount(j.length);
 
@@ -84,20 +97,12 @@ export default function HomeScreen() {
             try {
                 var dm = await getDMUnreadCount();
                 setUnreadDMs(dm.count || 0);
-            } catch (e) {
-                // Unread count is optional.
-            }
+            } catch (e) { }
         } catch (e) {
             console.log("Dashboard loading error:", e);
         }
 
         setLoading(false);
-    };
-
-    var onRefresh = async function () {
-        setRefreshing(true);
-        await loadAll();
-        setRefreshing(false);
     };
 
     var handleMoodSubmit = async function (mood: any) {
@@ -121,12 +126,7 @@ export default function HomeScreen() {
 
     if (loading) {
         return (
-            <View
-                style={[
-                    styles.container,
-                    { backgroundColor: colors.background },
-                ]}
-            >
+            <View style={[styles.container, { backgroundColor: colors.background }]}>
                 <View
                     style={[
                         styles.loadingContent,
@@ -155,13 +155,7 @@ export default function HomeScreen() {
     }
 
     return (
-        <View
-            style={[
-                styles.container,
-                { backgroundColor: colors.background },
-            ]}
-        >
-            {/* 👇 Replaced ScrollView with View to lock it to one screen, but kept RefreshControl capability using a wrapper trick */}
+        <View style={[styles.container, { backgroundColor: colors.background }]}>
             <View
                 style={[
                     styles.content,
@@ -190,56 +184,62 @@ export default function HomeScreen() {
                         Good {getTimeOfDay()}, {user?.name?.split(" ")[0] || "there"}
                     </Text>
 
-                    <Text
-                        style={[
-                            styles.greetingSub,
-                            { color: colors.textSecondary },
-                        ]}
-                    >
+                    <Text style={[styles.greetingSub, { color: colors.textSecondary }]}>
                         How are you feeling today?
                     </Text>
                 </View>
 
-                {/* INSIGHT */}
-                {insight && (
+                {/* 👇 NEW: AI EMOTION INSIGHT CARD */}
+                {emotionInsight && (
                     <View
                         style={[
-                            styles.insightCard,
+                            styles.emotionInsightCard,
                             {
                                 backgroundColor: colors.surface,
                                 borderColor: colors.border,
-                                borderLeftColor: colors.primary,
-                                paddingVertical: cardPadding,
+                                padding: cardPadding,
                             },
                         ]}
                     >
-                        <Text
-                            style={[
-                                styles.insightTitle,
-                                { color: colors.textPrimary },
-                            ]}
-                            numberOfLines={1}
-                        >
-                            💡 {insight.title}
+                        <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.sm, marginBottom: spacing.xs }}>
+                            <Text style={{ fontSize: 16 }}>
+                                {emotionInsight.support ? "🫂" : "✨"}
+                            </Text>
+                            <Text style={{ fontSize: 12, fontWeight: "600", color: colors.textSecondary }}>
+                                From your journal this week
+                            </Text>
+                        </View>
+
+                        <Text style={{ fontSize: 18, fontWeight: "700", color: colors.textPrimary }}>
+                            {emotionInsight.message}
                         </Text>
+
+                        <Text style={{ fontSize: 11, color: colors.textTertiary, marginTop: 2 }}>
+                            {emotionInsight.share}% of your recent entries
+                        </Text>
+
+                        {emotionInsight.support && (
+                            <View
+                                style={{
+                                    backgroundColor: colors.surfaceAlt,
+                                    borderRadius: radius.md,
+                                    padding: spacing.sm,
+                                    marginTop: spacing.sm,
+                                }}
+                            >
+                                <Text style={{ fontSize: 12, color: colors.textSecondary, lineHeight: 18 }}>
+                                    {emotionInsight.support}
+                                </Text>
+                            </View>
+                        )}
                     </View>
                 )}
 
                 {/* MOOD CHECKER */}
                 {submitted ? (
-                    <View
-                        style={[
-                            styles.submittedBox,
-                            { backgroundColor: colors.primaryLight },
-                        ]}
-                    >
+                    <View style={[styles.submittedBox, { backgroundColor: colors.primaryLight }]}>
                         <Text style={styles.submittedEmoji}>✅</Text>
-                        <Text
-                            style={[
-                                styles.submittedText,
-                                { color: colors.primary },
-                            ]}
-                        >
+                        <Text style={[styles.submittedText, { color: colors.primary }]}>
                             Thanks for checking in
                         </Text>
                     </View>
@@ -247,18 +247,10 @@ export default function HomeScreen() {
                     <View
                         style={[
                             styles.checkedBox,
-                            {
-                                backgroundColor: colors.surfaceAlt,
-                                borderColor: colors.border,
-                            },
+                            { backgroundColor: colors.surfaceAlt, borderColor: colors.border },
                         ]}
                     >
-                        <Text
-                            style={[
-                                styles.checkedText,
-                                { color: colors.textSecondary },
-                            ]}
-                        >
+                        <Text style={[styles.checkedText, { color: colors.textSecondary }]}>
                             You've already checked in today. See you tomorrow 🌙
                         </Text>
                     </View>
@@ -270,9 +262,7 @@ export default function HomeScreen() {
                             return (
                                 <TouchableOpacity
                                     key={mood.label}
-                                    onPress={function () {
-                                        handleMoodSubmit(mood);
-                                    }}
+                                    onPress={function () { handleMoodSubmit(mood); }}
                                     disabled={!!selectedMood}
                                     style={[
                                         styles.moodCard,
@@ -289,12 +279,7 @@ export default function HomeScreen() {
                                     ]}
                                     activeOpacity={0.7}
                                 >
-                                    <Text
-                                        style={[
-                                            styles.moodEmoji,
-                                            { fontSize: compact ? 24 : 28 },
-                                        ]}
-                                    >
+                                    <Text style={[styles.moodEmoji, { fontSize: compact ? 24 : 28 }]}>
                                         {mood.emoji}
                                     </Text>
 
@@ -315,101 +300,25 @@ export default function HomeScreen() {
 
                 {/* YOUR WEEK */}
                 <View style={styles.section}>
-                    <Text
-                        style={[
-                            styles.sectionTitle,
-                            { color: colors.textSecondary },
-                        ]}
-                    >
-                        Your week
-                    </Text>
+                    <Text style={[styles.sectionTitle, { color: colors.textSecondary }]}>Your week</Text>
 
                     <View style={styles.weekRow}>
-                        <View
-                            style={[
-                                styles.weekCard,
-                                {
-                                    backgroundColor: colors.surface,
-                                    borderColor: colors.border,
-                                    paddingVertical: cardPadding,
-                                },
-                            ]}
-                        >
+                        <View style={[styles.weekCard, { backgroundColor: colors.surface, borderColor: colors.border, paddingVertical: cardPadding }]}>
                             <Text style={styles.weekEmoji}>🔥</Text>
-                            <Text
-                                style={[
-                                    styles.weekNumber,
-                                    { color: colors.primary },
-                                ]}
-                            >
-                                {stats?.streak || 0}
-                            </Text>
-                            <Text
-                                style={[
-                                    styles.weekLabel,
-                                    { color: colors.textSecondary },
-                                ]}
-                            >
-                                streak
-                            </Text>
+                            <Text style={[styles.weekNumber, { color: colors.primary }]}>{stats?.streak || 0}</Text>
+                            <Text style={[styles.weekLabel, { color: colors.textSecondary }]}>streak</Text>
                         </View>
 
-                        <View
-                            style={[
-                                styles.weekCard,
-                                {
-                                    backgroundColor: colors.surface,
-                                    borderColor: colors.border,
-                                    paddingVertical: cardPadding,
-                                },
-                            ]}
-                        >
+                        <View style={[styles.weekCard, { backgroundColor: colors.surface, borderColor: colors.border, paddingVertical: cardPadding }]}>
                             <Text style={styles.weekEmoji}>📝</Text>
-                            <Text
-                                style={[
-                                    styles.weekNumber,
-                                    { color: colors.primary },
-                                ]}
-                            >
-                                {journalCount}
-                            </Text>
-                            <Text
-                                style={[
-                                    styles.weekLabel,
-                                    { color: colors.textSecondary },
-                                ]}
-                            >
-                                journal
-                            </Text>
+                            <Text style={[styles.weekNumber, { color: colors.primary }]}>{journalCount}</Text>
+                            <Text style={[styles.weekLabel, { color: colors.textSecondary }]}>journal</Text>
                         </View>
 
-                        <View
-                            style={[
-                                styles.weekCard,
-                                {
-                                    backgroundColor: colors.surface,
-                                    borderColor: colors.border,
-                                    paddingVertical: cardPadding,
-                                },
-                            ]}
-                        >
+                        <View style={[styles.weekCard, { backgroundColor: colors.surface, borderColor: colors.border, paddingVertical: cardPadding }]}>
                             <Text style={styles.weekEmoji}>🎯</Text>
-                            <Text
-                                style={[
-                                    styles.weekNumber,
-                                    { color: colors.primary },
-                                ]}
-                            >
-                                {goalCount}
-                            </Text>
-                            <Text
-                                style={[
-                                    styles.weekLabel,
-                                    { color: colors.textSecondary },
-                                ]}
-                            >
-                                goals
-                            </Text>
+                            <Text style={[styles.weekNumber, { color: colors.primary }]}>{goalCount}</Text>
+                            <Text style={[styles.weekLabel, { color: colors.textSecondary }]}>goals</Text>
                         </View>
                     </View>
                 </View>
@@ -417,51 +326,15 @@ export default function HomeScreen() {
                 {/* YOUR WELLBEING */}
                 {stats && stats.totalEntries > 0 && (
                     <View style={styles.section}>
-                        <Text
-                            style={[
-                                styles.sectionTitle,
-                                { color: colors.textSecondary },
-                            ]}
-                        >
-                            Your wellbeing
-                        </Text>
+                        <Text style={[styles.sectionTitle, { color: colors.textSecondary }]}>Your wellbeing</Text>
 
-                        <View
-                            style={[
-                                styles.wellbeingCard,
-                                {
-                                    backgroundColor: colors.surface,
-                                    borderColor: colors.border,
-                                    padding: cardPadding,
-                                },
-                            ]}
-                        >
+                        <View style={[styles.wellbeingCard, { backgroundColor: colors.surface, borderColor: colors.border, padding: cardPadding }]}>
                             <View style={styles.wellbeingRow}>
-                                <Text
-                                    style={[
-                                        styles.wellbeingLabel,
-                                        { color: colors.textSecondary },
-                                    ]}
-                                >
-                                    Avg mood
-                                </Text>
-
-                                <Text
-                                    style={[
-                                        styles.wellbeingValue,
-                                        { color: colors.textPrimary },
-                                    ]}
-                                >
-                                    {stats.averageScore}/10
-                                </Text>
+                                <Text style={[styles.wellbeingLabel, { color: colors.textSecondary }]}>Avg mood</Text>
+                                <Text style={[styles.wellbeingValue, { color: colors.textPrimary }]}>{stats.averageScore}/10</Text>
                             </View>
 
-                            <View
-                                style={[
-                                    styles.progressBar,
-                                    { backgroundColor: colors.surfaceAlt },
-                                ]}
-                            >
+                            <View style={[styles.progressBar, { backgroundColor: colors.surfaceAlt }]}>
                                 <View
                                     style={[
                                         styles.progressFill,
@@ -474,22 +347,11 @@ export default function HomeScreen() {
                             </View>
 
                             <View style={styles.wellbeingRow}>
-                                <Text
-                                    style={[
-                                        styles.wellbeingLabel,
-                                        { color: colors.textSecondary },
-                                    ]}
-                                >
-                                    Dominant mood
-                                </Text>
-
+                                <Text style={[styles.wellbeingLabel, { color: colors.textSecondary }]}>Dominant mood</Text>
                                 <Text
                                     style={[
                                         styles.wellbeingValue,
-                                        {
-                                            color: colors.textPrimary,
-                                            textTransform: "capitalize",
-                                        },
+                                        { color: colors.textPrimary, textTransform: "capitalize" },
                                     ]}
                                 >
                                     {stats.dominantMood}
@@ -501,161 +363,56 @@ export default function HomeScreen() {
 
                 {/* YOUR SPACE */}
                 <View style={styles.section}>
-                    <Text
-                        style={[
-                            styles.sectionTitle,
-                            { color: colors.textSecondary },
-                        ]}
-                    >
-                        Your space
-                    </Text>
+                    <Text style={[styles.sectionTitle, { color: colors.textSecondary }]}>Your space</Text>
 
                     <View style={styles.quickRow}>
                         <TouchableOpacity
-                            style={[
-                                styles.quickCard,
-                                {
-                                    backgroundColor: colors.surface,
-                                    borderColor: colors.border,
-                                    paddingVertical: cardPadding,
-                                },
-                            ]}
-                            onPress={function () {
-                                router.push("/(tabs)/journal");
-                            }}
+                            style={[styles.quickCard, { backgroundColor: colors.surface, borderColor: colors.border, paddingVertical: cardPadding }]}
+                            onPress={function () { router.push("/(tabs)/journal"); }}
                             activeOpacity={0.7}
                         >
                             <Text style={styles.quickEmoji}>📝</Text>
-                            <Text
-                                style={[
-                                    styles.quickTitle,
-                                    { color: colors.textPrimary },
-                                ]}
-                            >
-                                Journal
-                            </Text>
+                            <Text style={[styles.quickTitle, { color: colors.textPrimary }]}>Journal</Text>
                         </TouchableOpacity>
 
                         <TouchableOpacity
-                            style={[
-                                styles.quickCard,
-                                {
-                                    backgroundColor: colors.surface,
-                                    borderColor: colors.border,
-                                    paddingVertical: cardPadding,
-                                },
-                            ]}
-                            onPress={function () {
-                                router.push("/(tabs)/goals");
-                            }}
+                            style={[styles.quickCard, { backgroundColor: colors.surface, borderColor: colors.border, paddingVertical: cardPadding }]}
+                            onPress={function () { router.push("/(tabs)/goals"); }}
                             activeOpacity={0.7}
                         >
                             <Text style={styles.quickEmoji}>🎯</Text>
-                            <Text
-                                style={[
-                                    styles.quickTitle,
-                                    { color: colors.textPrimary },
-                                ]}
-                            >
-                                Goals
-                            </Text>
+                            <Text style={[styles.quickTitle, { color: colors.textPrimary }]}>Goals</Text>
                         </TouchableOpacity>
                     </View>
                 </View>
 
                 {/* INBOX */}
                 <View style={styles.section}>
-                    <Text
-                        style={[
-                            styles.sectionTitle,
-                            { color: colors.textSecondary },
-                        ]}
-                    >
-                        Inbox
-                    </Text>
+                    <Text style={[styles.sectionTitle, { color: colors.textSecondary }]}>Inbox</Text>
 
                     <TouchableOpacity
-                        style={[
-                            styles.inboxRow,
-                            {
-                                backgroundColor: colors.surface,
-                                borderColor: colors.border,
-                                paddingVertical: cardPadding,
-                            },
-                        ]}
-                        onPress={function () {
-                            router.push("/my-circles");
-                        }}
+                        style={[styles.inboxRow, { backgroundColor: colors.surface, borderColor: colors.border, paddingVertical: cardPadding }]}
+                        onPress={function () { router.push("/my-circles"); }}
                         activeOpacity={0.7}
                     >
                         <Text style={styles.inboxEmoji}>🌿</Text>
-
-                        <Text
-                            style={[
-                                styles.inboxTitle,
-                                { color: colors.textPrimary },
-                            ]}
-                        >
-                            My Circles
-                        </Text>
-
-                        <Text
-                            style={[
-                                styles.inboxArrow,
-                                { color: colors.textTertiary },
-                            ]}
-                        >
-                            ›
-                        </Text>
+                        <Text style={[styles.inboxTitle, { color: colors.textPrimary }]}>My Circles</Text>
+                        <Text style={[styles.inboxArrow, { color: colors.textTertiary }]}>›</Text>
                     </TouchableOpacity>
 
                     <TouchableOpacity
-                        style={[
-                            styles.inboxRow,
-                            {
-                                backgroundColor: colors.surface,
-                                borderColor: colors.border,
-                                paddingVertical: cardPadding,
-                                marginTop: spacing.sm,
-                            },
-                        ]}
-                        onPress={function () {
-                            router.push("/messages");
-                        }}
+                        style={[styles.inboxRow, { backgroundColor: colors.surface, borderColor: colors.border, paddingVertical: cardPadding, marginTop: spacing.sm }]}
+                        onPress={function () { router.push("/messages"); }}
                         activeOpacity={0.7}
                     >
                         <Text style={styles.inboxEmoji}>💬</Text>
-
-                        <Text
-                            style={[
-                                styles.inboxTitle,
-                                { color: colors.textPrimary },
-                            ]}
-                        >
-                            Messages
-                        </Text>
-
+                        <Text style={[styles.inboxTitle, { color: colors.textPrimary }]}>Messages</Text>
                         {unreadDMs > 0 && (
-                            <View
-                                style={[
-                                    styles.badge,
-                                    { backgroundColor: colors.primary },
-                                ]}
-                            >
-                                <Text style={styles.badgeText}>
-                                    {unreadDMs}
-                                </Text>
+                            <View style={[styles.badge, { backgroundColor: colors.primary }]}>
+                                <Text style={styles.badgeText}>{unreadDMs}</Text>
                             </View>
                         )}
-
-                        <Text
-                            style={[
-                                styles.inboxArrow,
-                                { color: colors.textTertiary },
-                            ]}
-                        >
-                            ›
-                        </Text>
+                        <Text style={[styles.inboxArrow, { color: colors.textTertiary }]}>›</Text>
                     </TouchableOpacity>
                 </View>
 
@@ -666,46 +423,25 @@ export default function HomeScreen() {
 
 function getTimeOfDay() {
     var hour = new Date().getHours();
-
     if (hour < 12) return "morning";
     if (hour < 17) return "afternoon";
-
     return "evening";
 }
 
 var styles = StyleSheet.create({
-    container: {
-        flex: 1,
-    },
+    container: { flex: 1 },
+    loadingContent: { flex: 1, justifyContent: "space-evenly", gap: spacing.md },
+    content: { flex: 1, justifyContent: "space-between" },
+    headerSection: { gap: 4 },
+    greeting: { fontWeight: "800", letterSpacing: -0.6 },
+    greetingSub: { fontSize: 14, fontWeight: "400", marginTop: 2 },
+    section: { width: "100%" },
 
-    loadingContent: {
-        flex: 1,
-        justifyContent: "space-evenly",
-        gap: spacing.md,
-    },
-
-    content: {
-        flex: 1,
-        justifyContent: "space-between", // 👈 Forces everything to spread evenly and fit the screen
-    },
-
-    headerSection: {
-        gap: 4,
-    },
-
-    greeting: {
-        fontWeight: "800",
-        letterSpacing: -0.6,
-    },
-
-    greetingSub: {
-        fontSize: 14,
-        fontWeight: "400",
-        marginTop: 2,
-    },
-
-    section: {
-        width: "100%",
+    // 👇 NEW emotion insight card style
+    emotionInsightCard: {
+        borderRadius: radius.lg,
+        borderWidth: 1,
+        ...shadow.sm,
     },
 
     insightCard: {
@@ -714,193 +450,44 @@ var styles = StyleSheet.create({
         borderLeftWidth: 4,
         borderWidth: 1,
     },
+    insightTitle: { fontSize: 13, fontWeight: "600" },
 
-    insightTitle: {
-        fontSize: 13,
-        fontWeight: "600",
-    },
+    moodGrid: { flexDirection: "row", gap: spacing.sm },
+    moodCard: { flex: 1, alignItems: "center", justifyContent: "center", borderRadius: radius.lg, borderWidth: 2 },
+    moodEmoji: { marginBottom: 2 },
+    moodText: { fontSize: 11, fontWeight: "700" },
 
-    moodGrid: {
-        flexDirection: "row",
-        gap: spacing.sm,
-    },
+    submittedBox: { padding: spacing.lg, borderRadius: radius.lg, alignItems: "center" },
+    submittedEmoji: { fontSize: 28, marginBottom: 4 },
+    submittedText: { fontWeight: "600", fontSize: 15 },
 
-    moodCard: {
-        flex: 1,
-        alignItems: "center",
-        justifyContent: "center",
-        borderRadius: radius.lg,
-        borderWidth: 2,
-    },
+    checkedBox: { padding: spacing.lg, borderRadius: radius.lg, alignItems: "center", borderWidth: 1 },
+    checkedText: { fontSize: 14, textAlign: "center", fontWeight: "500" },
 
-    moodEmoji: {
-        marginBottom: 2,
-    },
+    sectionTitle: { fontSize: 14, fontWeight: "700", marginBottom: spacing.xs },
 
-    moodText: {
-        fontSize: 11,
-        fontWeight: "700",
-    },
+    weekRow: { flexDirection: "row", gap: spacing.sm },
+    weekCard: { flex: 1, borderRadius: radius.lg, alignItems: "center", justifyContent: "center", borderWidth: 1, ...shadow.sm },
+    weekEmoji: { fontSize: 20, marginBottom: 2 },
+    weekNumber: { fontSize: 20, fontWeight: "800" },
+    weekLabel: { fontSize: 10, marginTop: 1, fontWeight: "500" },
 
-    submittedBox: {
-        padding: spacing.lg,
-        borderRadius: radius.lg,
-        alignItems: "center",
-    },
+    wellbeingCard: { borderRadius: radius.lg, borderWidth: 1, gap: spacing.xs, ...shadow.sm },
+    wellbeingRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
+    wellbeingLabel: { fontSize: 13 },
+    wellbeingValue: { fontSize: 14, fontWeight: "700" },
+    progressBar: { height: 6, borderRadius: 3, overflow: "hidden", marginVertical: 2 },
+    progressFill: { height: "100%", borderRadius: 3 },
 
-    submittedEmoji: {
-        fontSize: 28,
-        marginBottom: 4,
-    },
+    quickRow: { flexDirection: "row", gap: spacing.md },
+    quickCard: { flex: 1, borderRadius: radius.lg, alignItems: "center", justifyContent: "center", borderWidth: 1, ...shadow.sm },
+    quickEmoji: { fontSize: 22, marginBottom: 3 },
+    quickTitle: { fontSize: 14, fontWeight: "700" },
 
-    submittedText: {
-        fontWeight: "600",
-        fontSize: 15,
-    },
-
-    checkedBox: {
-        padding: spacing.lg,
-        borderRadius: radius.lg,
-        alignItems: "center",
-        borderWidth: 1,
-    },
-
-    checkedText: {
-        fontSize: 14,
-        textAlign: "center",
-        fontWeight: "500",
-    },
-
-    sectionTitle: {
-        fontSize: 14,
-        fontWeight: "700",
-        marginBottom: spacing.xs,
-    },
-
-    weekRow: {
-        flexDirection: "row",
-        gap: spacing.sm,
-    },
-
-    weekCard: {
-        flex: 1,
-        borderRadius: radius.lg,
-        alignItems: "center",
-        justifyContent: "center",
-        borderWidth: 1,
-        ...shadow.sm,
-    },
-
-    weekEmoji: {
-        fontSize: 20,
-        marginBottom: 2,
-    },
-
-    weekNumber: {
-        fontSize: 20,
-        fontWeight: "800",
-    },
-
-    weekLabel: {
-        fontSize: 10,
-        marginTop: 1,
-        fontWeight: "500",
-    },
-
-    wellbeingCard: {
-        borderRadius: radius.lg,
-        borderWidth: 1,
-        gap: spacing.xs,
-        ...shadow.sm,
-    },
-
-    wellbeingRow: {
-        flexDirection: "row",
-        justifyContent: "space-between",
-        alignItems: "center",
-    },
-
-    wellbeingLabel: {
-        fontSize: 13,
-    },
-
-    wellbeingValue: {
-        fontSize: 14,
-        fontWeight: "700",
-    },
-
-    progressBar: {
-        height: 6,
-        borderRadius: 3,
-        overflow: "hidden",
-        marginVertical: 2,
-    },
-
-    progressFill: {
-        height: "100%",
-        borderRadius: 3,
-    },
-
-    quickRow: {
-        flexDirection: "row",
-        gap: spacing.md,
-    },
-
-    quickCard: {
-        flex: 1,
-        borderRadius: radius.lg,
-        alignItems: "center",
-        justifyContent: "center",
-        borderWidth: 1,
-        ...shadow.sm,
-    },
-
-    quickEmoji: {
-        fontSize: 22,
-        marginBottom: 3,
-    },
-
-    quickTitle: {
-        fontSize: 14,
-        fontWeight: "700",
-    },
-
-    inboxRow: {
-        flexDirection: "row",
-        alignItems: "center",
-        gap: spacing.md,
-        paddingHorizontal: spacing.lg,
-        borderRadius: radius.lg,
-        borderWidth: 1,
-        ...shadow.sm,
-    },
-
-    inboxEmoji: {
-        fontSize: 20,
-    },
-
-    inboxTitle: {
-        flex: 1,
-        fontSize: 14,
-        fontWeight: "600",
-    },
-
-    badge: {
-        minWidth: 20,
-        height: 20,
-        borderRadius: 10,
-        alignItems: "center",
-        justifyContent: "center",
-        paddingHorizontal: 6,
-    },
-
-    badgeText: {
-        color: "#fff",
-        fontSize: 11,
-        fontWeight: "700",
-    },
-
-    inboxArrow: {
-        fontSize: 18,
-    },
+    inboxRow: { flexDirection: "row", alignItems: "center", gap: spacing.md, paddingHorizontal: spacing.lg, borderRadius: radius.lg, borderWidth: 1, ...shadow.sm },
+    inboxEmoji: { fontSize: 20 },
+    inboxTitle: { flex: 1, fontSize: 14, fontWeight: "600" },
+    badge: { minWidth: 20, height: 20, borderRadius: 10, alignItems: "center", justifyContent: "center", paddingHorizontal: 6 },
+    badgeText: { color: "#fff", fontSize: 11, fontWeight: "700" },
+    inboxArrow: { fontSize: 18 },
 });

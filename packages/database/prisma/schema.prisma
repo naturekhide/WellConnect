@@ -75,6 +75,7 @@ model JournalEntry {
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   content   String
   sentiment String?
+  dominantEmotion String?
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
