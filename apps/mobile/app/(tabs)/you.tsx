@@ -10,8 +10,10 @@ import {
     ActivityIndicator,
     TextInput,
     Linking,
+    Image,
 } from "react-native";
 import { useRouter } from "expo-router";
+import * as ImagePicker from "expo-image-picker";
 import * as FileSystem from "expo-file-system/legacy";
 import * as Sharing from "expo-sharing";
 import { useAuthStore } from "../../src/store/authStore";
@@ -22,6 +24,7 @@ import {
     getAuthToken,
     getProfile,
     updateProfile,
+    uploadImages,
 } from "../../src/api/client";
 import { Skeleton } from "../../src/components";
 import { useColors, spacing, radius, shadow } from "../../src/theme";
@@ -39,6 +42,7 @@ export default function YouScreen() {
     var [goalCount, setGoalCount] = useState(0);
     var [loading, setLoading] = useState(true);
     var [refreshing, setRefreshing] = useState(false);
+    var [uploadingAvatar, setUploadingAvatar] = useState(false);
 
     // Edit profile state
     var [editing, setEditing] = useState(false);
@@ -97,6 +101,40 @@ export default function YouScreen() {
                 setLinks(data.links || []);
             }
         } catch (e) { }
+    };
+
+    var handlePickAvatar = async function () {
+        var permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+        if (!permission.granted) {
+            Alert.alert("Permission needed", "Please allow access to your photos to change your avatar.");
+            return;
+        }
+
+        var result = await ImagePicker.launchImageLibraryAsync({
+            mediaTypes: ImagePicker.MediaTypeOptions.Images,
+            allowsEditing: true,
+            aspect: [1, 1],
+            quality: 0.7,
+        });
+
+        if (result.canceled || !result.assets || result.assets.length === 0) return;
+
+        var uri = result.assets[0].uri;
+        setUploadingAvatar(true);
+        try {
+            var uploaded = await uploadImages([uri]);
+            var url = uploaded?.urls?.[0] || uploaded?.[0]?.url || uploaded?.[0];
+            if (!url) throw new Error("Upload did not return a URL");
+
+            var updated = await updateProfile({ image: url });
+            setProfile(updated);
+            if (setUser && updated) {
+                setUser({ ...(user || {}), image: updated.image });
+            }
+        } catch (e: any) {
+            Alert.alert("Upload failed", e?.message || "Could not update avatar.");
+        }
+        setUploadingAvatar(false);
     };
 
     var handleSaveProfile = async function () {
@@ -277,6 +315,7 @@ export default function YouScreen() {
     var displayName = profile?.name || user?.name || "Friend";
     var displayUsername = profile?.username || user?.username || "user";
     var displayEmail = profile?.email || user?.email || "";
+    var displayImage = profile?.image || user?.image || null;
 
     return (
         <View style={[styles.container, { backgroundColor: colors.background }]}>
@@ -292,9 +331,27 @@ export default function YouScreen() {
                 }
             >
                 <View style={styles.profileHeader}>
-                    <View style={[styles.avatar, { backgroundColor: colors.primary }]}>
-                        <Text style={styles.avatarText}>{displayName?.charAt(0) || "U"}</Text>
-                    </View>
+                    <TouchableOpacity onPress={handlePickAvatar} disabled={uploadingAvatar} activeOpacity={0.8}>
+                        <View style={[styles.avatar, { backgroundColor: colors.primary }]}>
+                            {displayImage ? (
+                                <Image
+                                    source={{ uri: displayImage.startsWith("http") ? displayImage : `${API_URL}${displayImage}` }}
+                                    style={styles.avatarImage}
+                                />
+                            ) : (
+                                <Text style={styles.avatarText}>{displayName?.charAt(0) || "U"}</Text>
+                            )}
+                            {uploadingAvatar && (
+                                <View style={styles.avatarOverlay}>
+                                    <ActivityIndicator size="small" color="#fff" />
+                                </View>
+                            )}
+                        </View>
+                        <View style={[styles.cameraBadge, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+                            <Text style={{ fontSize: 13 }}>📷</Text>
+                        </View>
+                    </TouchableOpacity>
+
                     <Text style={[styles.name, { color: colors.textPrimary }]}>{displayName}</Text>
                     <Text style={[styles.username, { color: colors.textSecondary }]}>@{displayUsername}</Text>
                     {displayEmail ? (
@@ -371,7 +428,6 @@ export default function YouScreen() {
                     </View>
                 )}
 
-                {/* YOUR LINKS */}
                 <Text style={[styles.sectionTitle, { color: colors.textSecondary }]}>Your Links</Text>
                 <View style={[styles.menu, { backgroundColor: colors.surface, borderColor: colors.border }]}>
                     {links.map(function (link: any) {
@@ -431,7 +487,6 @@ export default function YouScreen() {
                     )}
                 </View>
 
-                {/* ACCOUNT */}
                 <Text style={[styles.sectionTitle, { color: colors.textSecondary }]}>Account</Text>
                 <View style={[styles.menu, { backgroundColor: colors.surface, borderColor: colors.border }]}>
                     <TouchableOpacity style={[styles.menuItem, { borderBottomColor: colors.borderLight }]} onPress={function () { router.push("/achievements"); }}>
@@ -512,8 +567,11 @@ var styles = StyleSheet.create({
     container: { flex: 1 },
     content: { padding: spacing.lg, gap: spacing.md, paddingBottom: spacing.xxl },
     profileHeader: { alignItems: "center", marginTop: spacing.sm, marginBottom: spacing.sm },
-    avatar: { width: 88, height: 88, borderRadius: 44, justifyContent: "center", alignItems: "center", marginBottom: spacing.md },
+    avatar: { width: 88, height: 88, borderRadius: 44, justifyContent: "center", alignItems: "center", marginBottom: spacing.md, overflow: "hidden" },
+    avatarImage: { width: "100%", height: "100%" },
     avatarText: { fontSize: 36, fontWeight: "700", color: "#fff" },
+    avatarOverlay: { position: "absolute", top: 0, left: 0, right: 0, bottom: 0, backgroundColor: "rgba(0,0,0,0.45)", justifyContent: "center", alignItems: "center", },
+    cameraBadge: { position: "absolute", bottom: 12, right: -2, width: 28, height: 28, borderRadius: 14, borderWidth: 1, justifyContent: "center", alignItems: "center" },
     name: { fontSize: 22, fontWeight: "700" },
     username: { fontSize: 14, marginTop: 2 },
     email: { fontSize: 12, marginTop: 4 },
@@ -521,7 +579,7 @@ var styles = StyleSheet.create({
         marginTop: spacing.sm,
         paddingVertical: 6,
         paddingHorizontal: 14,
-        borderRadius: radius.full || 20,
+        borderRadius: 20,
         borderWidth: 1,
     },
     editCard: {

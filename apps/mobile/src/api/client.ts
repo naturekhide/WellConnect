@@ -328,7 +328,7 @@ export async function getProfile() {
     return apiFetch("/api/profile");
 }
 
-export async function updateProfile(data: { name?: string; username?: string }) {
+export async function updateProfile(data: { name?: string; username?: string; image?: string | null }) {
     return apiFetch("/api/profile", {
         method: "PUT",
         body: JSON.stringify(data),

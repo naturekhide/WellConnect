@@ -12,7 +12,7 @@ export async function GET(request: NextRequest) {
 
     var user = await prisma.user.findUnique({
         where: { id: userId },
-        select: { id: true, name: true, username: true, email: true, createdAt: true },
+        select: { id: true, name: true, username: true, email: true, image: true, createdAt: true },
     });
 
     if (!user) {
@@ -36,7 +36,7 @@ export async function PUT(request: NextRequest) {
     }
 
     var body = await request.json();
-    var { name, username } = body;
+    var { name, username, image } = body;
 
     if (username) {
         var existing = await prisma.user.findFirst({
@@ -52,8 +52,9 @@ export async function PUT(request: NextRequest) {
         data: {
             name: name?.trim(),
             username: username?.trim(),
+            ...(image !== undefined ? { image } : {}),
         },
-        select: { id: true, name: true, username: true, email: true, createdAt: true },
+        select: { id: true, name: true, username: true, email: true, image: true, createdAt: true },
     });
 
     var checkIns = await prisma.moodEntry.count({ where: { userId } });
