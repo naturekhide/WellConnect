@@ -41,10 +41,10 @@ function SafeImage({ url, style, onClick }: { url: string; style: any; onClick?:
     return (
         <img
             src={proxyUrl}
-            style={{ ...style, cursor: "zoom-in" }} // 👈 Added zoom-in cursor
+            style={{ ...style, cursor: "zoom-in" }}
             alt="Post attachment"
             onError={() => setError(true)}
-            onClick={onClick} // 👈 Forward the click
+            onClick={onClick}
         />
     );
 }
@@ -159,6 +159,7 @@ export default function FeedPostCard({ post, onReactionChange, onPress, onDelete
 
     var displayName = post.anonymous ? "Anonymous" : post.author?.name || "User";
     var initials = post.anonymous ? "🎭" : post.author?.name?.charAt(0) || "U";
+    var authorImage = !post.anonymous ? post.author?.image : null;
 
     var parsedImages: any = post.imageUrls;
     if (typeof parsedImages === "string") {
@@ -263,11 +264,20 @@ export default function FeedPostCard({ post, onReactionChange, onPress, onDelete
                             background: post.anonymous ? C.surfaceAlt : C.primary,
                             border: post.anonymous ? "1px solid " + C.border : "none",
                             cursor: post.anonymous ? "default" : "pointer",
+                            overflow: "hidden",
                         }}
                     >
-                        <span style={{ fontSize: 15, fontWeight: 700, color: post.anonymous ? C.textSecondary : "#fff" }}>
-                            {initials}
-                        </span>
+                        {authorImage ? (
+                            <img
+                                src={authorImage}
+                                alt={displayName}
+                                style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }}
+                            />
+                        ) : (
+                            <span style={{ fontSize: 15, fontWeight: 700, color: post.anonymous ? C.textSecondary : "#fff" }}>
+                                {initials}
+                            </span>
+                        )}
                     </div>
                 </div>
 

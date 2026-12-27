@@ -46,7 +46,7 @@ export async function GET(request: NextRequest) {
                 },
                 orderBy: { createdAt: "desc" },
                 include: {
-                    sender: { select: { id: true, name: true, username: true } },
+                    sender: { select: { id: true, name: true, username: true, image: true } },
                 },
             });
 
@@ -56,7 +56,7 @@ export async function GET(request: NextRequest) {
 
             var other = await prisma.user.findUnique({
                 where: { id: otherId },
-                select: { id: true, name: true, username: true, lastActiveAt: true }, // 👈 Added lastActiveAt
+                select: { id: true, name: true, username: true, image: true, lastActiveAt: true },
             });
 
             var previewContent = lastMessage?.content || "";
@@ -73,8 +73,9 @@ export async function GET(request: NextRequest) {
                     id: other.id,
                     name: other.name,
                     username: other.username,
+                    image: other.image, // 👈 Added image here
                 } : null,
-                isOnline: isOnline(other?.lastActiveAt), // 👈 Added presence
+                isOnline: isOnline(other?.lastActiveAt),
                 lastMessage: lastMessage
                     ? {
                         id: lastMessage.id,

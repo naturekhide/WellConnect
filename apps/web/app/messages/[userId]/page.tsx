@@ -47,17 +47,14 @@ export default function WebChatPage() {
     const [loading, setLoading] = useState(true);
     const [showEmoji, setShowEmoji] = useState(false);
 
-    // Typing State
     const [otherIsTyping, setOtherIsTyping] = useState(false);
     const typingTimeout = useRef<any>(null);
 
-    // Recording States
     const [isRecording, setIsRecording] = useState(false);
     const [mediaRecorder, setMediaRecorder] = useState<MediaRecorder | null>(null);
     const [recordingTime, setRecordingTime] = useState(0);
     const timerRef = useRef<NodeJS.Timeout | null>(null);
 
-    // Attachment States
     const [pendingFile, setPendingFile] = useState<File | null>(null);
     const [pendingAudio, setPendingAudio] = useState<Blob | null>(null);
 
@@ -76,7 +73,6 @@ export default function WebChatPage() {
         loadChat();
         const interval = setInterval(loadChat, 3000);
 
-        // 👇 Poll for typing indicator every 2 seconds
         const typingInterval = setInterval(async () => {
             try {
                 const res = await fetch(`/api/dm/${otherId}/typing`);
@@ -268,8 +264,16 @@ export default function WebChatPage() {
 
             <div style={{ padding: "20px 24px", borderBottom: "1px solid #1e293b", display: "flex", alignItems: "center", gap: "12px", flexShrink: 0 }}>
                 <div onClick={() => router.push(`/users/${otherId}`)} style={{ display: "flex", alignItems: "center", gap: "12px", cursor: "pointer" }}>
-                    <div style={{ width: "40px", height: "40px", borderRadius: "20px", background: MY_BUBBLE, display: "flex", alignItems: "center", justifyContent: "center", fontWeight: "bold" }}>
-                        {other?.name?.charAt(0) || "U"}
+                    <div style={{ width: "40px", height: "40px", borderRadius: "20px", background: MY_BUBBLE, display: "flex", alignItems: "center", justifyContent: "center", fontWeight: "bold", overflow: "hidden", flexShrink: 0 }}>
+                        {other?.image ? (
+                            <img
+                                src={other.image}
+                                alt={other?.name || "User"}
+                                style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }}
+                            />
+                        ) : (
+                            other?.name?.charAt(0) || "U"
+                        )}
                     </div>
                     <div>
                         <div style={{ fontWeight: "bold", fontSize: "16px" }}>{other?.name}</div>
@@ -411,7 +415,6 @@ export default function WebChatPage() {
 
             <div style={{ padding: "20px 24px", borderTop: "1px solid #1e293b", position: "relative", flexShrink: 0 }}>
 
-                {/* 👇 TYPING INDICATOR */}
                 {otherIsTyping && (
                     <div style={{ padding: "8px 16px", fontSize: "12px", color: "#94a3b8", fontStyle: "italic" }}>
                         {other?.name || "Someone"} is typing...
@@ -483,7 +486,7 @@ export default function WebChatPage() {
                             <input
                                 type="text"
                                 value={text}
-                                onChange={(e) => { setText(e.target.value); handleTyping(); }} // 👈 Typing trigger
+                                onChange={(e) => { setText(e.target.value); handleTyping(); }}
                                 placeholder="Message..."
                                 style={{ flex: 1, background: "none", border: "none", color: "#fff", fontSize: "15px", outline: "none" }}
                             />

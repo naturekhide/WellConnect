@@ -5,7 +5,6 @@ import { isOnline } from "@/lib/presence";
 
 export const dynamic = "force-dynamic";
 
-// 👇 1. Add the formatter right here
 function getFriendlyMessageText(content: string) {
     if (!content) return "New message";
     var lower = content.toLowerCase();
@@ -21,7 +20,6 @@ function getFriendlyMessageText(content: string) {
     return content;
 }
 
-// 🚨 2. Update the helper to use the new Android channel
 async function sendPushNotification(expoPushToken: string, title: string, body: string, link?: string) {
     if (!expoPushToken) return;
     try {
@@ -82,7 +80,7 @@ export async function GET(request: NextRequest, { params }: { params: { userId: 
         },
         orderBy: { createdAt: "asc" },
         include: {
-            sender: { select: { id: true, name: true, username: true } },
+            sender: { select: { id: true, name: true, username: true, image: true } },
             replyTo: { include: { sender: { select: { name: true } } } },
             reactions: true,
         },
@@ -90,7 +88,6 @@ export async function GET(request: NextRequest, { params }: { params: { userId: 
 
     var formatted = messages.map(function (m) {
         var reactionCounts: any = {};
-
         var msgReactions = (m.reactions || []) as any[];
 
         msgReactions.forEach((r: any) => {
@@ -118,15 +115,20 @@ export async function GET(request: NextRequest, { params }: { params: { userId: 
         };
     });
 
-    // 👇 Presence: check if the other user is online
     var other = await prisma.user.findUnique({
         where: { id: otherId },
-        select: { lastActiveAt: true },
+        select: { id: true, name: true, username: true, image: true, lastActiveAt: true },
     });
 
     return NextResponse.json({
         messages: formatted,
         otherIsOnline: isOnline(other?.lastActiveAt),
+        otherUser: other ? {
+            id: other.id,
+            name: other.name,
+            username: other.username,
+            image: other.image, // 👈 Added
+        } : null,
     });
 }
 
@@ -166,11 +168,10 @@ export async function POST(request: NextRequest, { params }: { params: { userId:
             replyToId: replyToId || null,
         },
         include: {
-            sender: { select: { id: true, name: true, username: true } },
+            sender: { select: { id: true, name: true, username: true, image: true } },
         },
     });
 
-    // 👇 Only push if the receiver is a different user
     if (otherId !== userId) {
         var receiver = await prisma.user.findUnique({
             where: { id: otherId },

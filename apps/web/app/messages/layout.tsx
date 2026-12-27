@@ -5,7 +5,6 @@ import { useRouter, useParams } from "next/navigation";
 import Link from "next/link";
 import { useColors, S } from "@/lib/theme";
 
-// 🚨 CSS to hide scrollbars globally for this layout
 const hideScrollbarStyle = `
   .no-scrollbar::-webkit-scrollbar { display: none; }
   .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
@@ -49,16 +48,15 @@ export default function MessagesLayout({ children }: { children: React.ReactNode
             <style>{hideScrollbarStyle}</style>
             <div style={{ background: C.background, height: "calc(100vh - 72px)", display: "flex", overflow: "hidden" }}>
 
-                {/* LEFT SIDEBAR: Responsive Window Splitting */}
-                <div style={{ 
-                    width: "340px", 
-                    minWidth: "280px", 
+                <div style={{
+                    width: "340px",
+                    minWidth: "280px",
                     maxWidth: "400px",
-                    borderRight: "1px solid " + C.border, 
-                    display: "flex", 
-                    flexDirection: "column", 
-                    background: C.background, 
-                    flexShrink: 0 
+                    borderRight: "1px solid " + C.border,
+                    display: "flex",
+                    flexDirection: "column",
+                    background: C.background,
+                    flexShrink: 0
                 }}>
                     <div style={{ padding: S.lg, paddingTop: 40, borderBottom: "1px solid " + C.border }}>
                         <button onClick={function () { router.push("/connect"); }} style={{ background: "none", border: "none", cursor: "pointer", padding: 0, marginBottom: S.sm }}>
@@ -67,7 +65,6 @@ export default function MessagesLayout({ children }: { children: React.ReactNode
                         <h1 style={{ fontSize: 22, fontWeight: 700, color: C.textPrimary, margin: 0 }}>Chats</h1>
                     </div>
 
-                    {/* 🚨 Applied no-scrollbar class here */}
                     <div className="no-scrollbar" style={{ flex: 1, overflowY: "auto" }}>
                         {loading ? (
                             <p style={{ padding: S.lg, textAlign: "center", color: C.textSecondary }}>Loading...</p>
@@ -94,8 +91,16 @@ export default function MessagesLayout({ children }: { children: React.ReactNode
                                             background: isActive ? C.primaryLight : "transparent",
                                         }}
                                     >
-                                        <div style={{ width: 48, height: 48, borderRadius: 24, background: C.primary, color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 20, fontWeight: 700, flexShrink: 0 }}>
-                                            {c.user.name?.charAt(0) || "U"}
+                                        <div style={{ width: 48, height: 48, borderRadius: 24, background: C.primary, color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 20, fontWeight: 700, flexShrink: 0, overflow: "hidden" }}>
+                                            {c.user.image ? (
+                                                <img
+                                                    src={c.user.image}
+                                                    alt={c.user.name || "User"}
+                                                    style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }}
+                                                />
+                                            ) : (
+                                                c.user.name?.charAt(0) || "U"
+                                            )}
                                         </div>
                                         <div style={{ flex: 1, minWidth: 0 }}>
                                             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: S.sm }}>
@@ -126,7 +131,6 @@ export default function MessagesLayout({ children }: { children: React.ReactNode
                     </div>
                 </div>
 
-                {/* RIGHT SIDEBAR: Active Chat */}
                 <div style={{ flex: 1, display: "flex", flexDirection: "column", overflow: "hidden", minWidth: 0 }}>
                     {activeUserId ? (
                         children
