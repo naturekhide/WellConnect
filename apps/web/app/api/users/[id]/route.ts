@@ -11,15 +11,15 @@ export async function GET(request: NextRequest, { params }: { params: { id: stri
     var userId: string = userIdOrNull;
     var targetId = params.id;
 
-    // 1. Fetch the user profile data
     var user = await prisma.user.findUnique({
         where: { id: targetId },
         select: {
             id: true,
             name: true,
             username: true,
+            image: true, // 👈 Added
             createdAt: true,
-            lastActiveAt: true, // 👈 Added for presence
+            lastActiveAt: true,
             links: { orderBy: { createdAt: "asc" } },
             _count: { select: { feedPosts: true, followers: true, following: true } },
         },
@@ -27,7 +27,6 @@ export async function GET(request: NextRequest, { params }: { params: { id: stri
 
     if (!user) return NextResponse.json({ error: "User not found" }, { status: 404 });
 
-    // 2. Fetch the user's public posts
     var posts = await prisma.feedPost.findMany({
         where: {
             authorId: targetId,
@@ -38,7 +37,7 @@ export async function GET(request: NextRequest, { params }: { params: { id: stri
         take: 20,
         orderBy: { createdAt: "desc" },
         include: {
-            author: { select: { id: true, name: true, username: true } },
+            author: { select: { id: true, name: true, username: true, image: true } },
             _count: { select: { replies: true, reactions: true } },
         },
     });
@@ -60,7 +59,6 @@ export async function GET(request: NextRequest, { params }: { params: { id: stri
         };
     });
 
-    // 3. Check relationships
     var follow = await prisma.follow.findUnique({
         where: { followerId_followingId: { followerId: userId, followingId: targetId } },
     });
@@ -69,13 +67,13 @@ export async function GET(request: NextRequest, { params }: { params: { id: stri
         where: { blockerId_blockedId: { blockerId: userId, blockedId: targetId } },
     });
 
-    // 4. Return everything
     return NextResponse.json({
         id: user.id,
         name: user.name,
         username: user.username,
+        image: user.image, // 👈 Added
         createdAt: user.createdAt,
-        isOnline: isOnline(user.lastActiveAt), // 👈 Added presence
+        isOnline: isOnline(user.lastActiveAt),
         links: user.links,
         posts: formattedPosts,
         isMe: userId === targetId,

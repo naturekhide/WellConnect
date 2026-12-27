@@ -13,7 +13,12 @@ var REACTIONS = [
     { type: "grateful", emoji: "🙏" },
 ];
 
-var IMAGE_BASE = "";
+var API_URL = process.env.EXPO_PUBLIC_API_URL || "https://well-connect-web.vercel.app";
+
+function getAvatarUrl(image?: string | null) {
+    if (!image) return null;
+    return image.startsWith("http") ? image : `${API_URL}${image}`;
+}
 
 type Props = {
     post: any;
@@ -130,6 +135,7 @@ export default function FeedPostCard({ post, onReactionChange, onDelete, onUpdat
 
     var displayName = post.anonymous ? "Anonymous" : post.author?.name || "User";
     var initials = post.anonymous ? "🎭" : post.author?.name?.charAt(0) || "U";
+    var authorAvatarUri = !post.anonymous ? getAvatarUrl(post.author?.image) : null;
     var safeImages = Array.isArray(post.imageUrls) ? post.imageUrls.filter(function (url: string) { return url && url.startsWith("http") || url.startsWith("/"); }) : [];
 
     return (
@@ -138,7 +144,11 @@ export default function FeedPostCard({ post, onReactionChange, onDelete, onUpdat
                 <View style={styles.avatarColumn}>
                     <TouchableOpacity onPress={goToProfile} disabled={post.anonymous}>
                         <View style={[styles.avatar, { backgroundColor: post.anonymous ? colors.surfaceAlt : colors.primary, borderColor: post.anonymous ? colors.border : "transparent", borderWidth: post.anonymous ? 1 : 0 }]}>
-                            <Text style={[styles.avatarText, { color: post.anonymous ? colors.textSecondary : "#fff" }]}>{initials}</Text>
+                            {authorAvatarUri ? (
+                                <Image source={{ uri: authorAvatarUri }} style={styles.avatarImage} />
+                            ) : (
+                                <Text style={[styles.avatarText, { color: post.anonymous ? colors.textSecondary : "#fff" }]}>{initials}</Text>
+                            )}
                         </View>
                     </TouchableOpacity>
                 </View>
@@ -208,7 +218,6 @@ export default function FeedPostCard({ post, onReactionChange, onDelete, onUpdat
                                 </View>
                             )}
 
-                            {/* 🚨 REPOST UI */}
                             {post.originalPost && (
                                 <View style={[styles.repostBox, { borderColor: colors.border }]}>
                                     <Text style={{ fontSize: 12, fontWeight: "600", color: colors.textSecondary, marginBottom: 4 }}>
@@ -244,7 +253,6 @@ export default function FeedPostCard({ post, onReactionChange, onDelete, onUpdat
                 </View>
             </View>
 
-            {/* 🚨 SHARE MENU MODAL */}
             <Modal visible={showShareMenu} transparent animationType="fade">
                 <TouchableOpacity style={styles.modalBackdrop} activeOpacity={1} onPress={function () { setShowShareMenu(false); }}>
                     <View style={[styles.shareMenu, { backgroundColor: colors.surface, borderColor: colors.border }]}>
@@ -264,7 +272,6 @@ export default function FeedPostCard({ post, onReactionChange, onDelete, onUpdat
                 </TouchableOpacity>
             </Modal>
 
-            {/* 🚨 DM PICKER MODAL */}
             <Modal visible={showDMModal} transparent animationType="slide">
                 <View style={styles.modalBackdrop}>
                     <View style={[styles.dmPicker, { backgroundColor: colors.background, borderColor: colors.border }]}>
@@ -274,10 +281,15 @@ export default function FeedPostCard({ post, onReactionChange, onDelete, onUpdat
                                 <Text style={{ color: colors.textSecondary }}>No conversations yet.</Text>
                             ) : (
                                 conversations.map(function (c: any) {
+                                    var dmAvatar = getAvatarUrl(c.user.image);
                                     return (
                                         <TouchableOpacity key={c.user.id} style={styles.dmRow} onPress={function () { handleSendToDM(c.user.id); }}>
                                             <View style={[styles.avatar, { backgroundColor: colors.primary, width: 32, height: 32, borderRadius: 16, marginRight: 12 }]}>
-                                                <Text style={{ color: "#fff", fontWeight: "bold" }}>{c.user.name.charAt(0)}</Text>
+                                                {dmAvatar ? (
+                                                    <Image source={{ uri: dmAvatar }} style={styles.avatarImage} />
+                                                ) : (
+                                                    <Text style={{ color: "#fff", fontWeight: "bold" }}>{c.user.name.charAt(0)}</Text>
+                                                )}
                                             </View>
                                             <Text style={{ color: colors.textPrimary, fontSize: 16 }}>{c.user.name}</Text>
                                         </TouchableOpacity>
@@ -299,7 +311,8 @@ var styles = StyleSheet.create({
     post: { paddingHorizontal: spacing.lg, paddingVertical: spacing.md, borderBottomWidth: 1 },
     row: { flexDirection: "row", gap: spacing.md },
     avatarColumn: { width: 40 },
-    avatar: { width: 40, height: 40, borderRadius: 20, justifyContent: "center", alignItems: "center" },
+    avatar: { width: 40, height: 40, borderRadius: 20, justifyContent: "center", alignItems: "center", overflow: "hidden" },
+    avatarImage: { width: "100%", height: "100%" },
     avatarText: { fontSize: 15, fontWeight: "700" },
     content: { flex: 1, minWidth: 0 },
     header: { flexDirection: "row", alignItems: "center", flexWrap: "wrap", marginBottom: 4, gap: 4 },
@@ -320,8 +333,6 @@ var styles = StyleSheet.create({
     menuItem: { paddingVertical: spacing.md, paddingHorizontal: spacing.lg, borderBottomWidth: 0 },
     menuText: { fontSize: 14, fontWeight: "500" },
     editInput: { borderRadius: radius.md, borderWidth: 1, padding: spacing.md, fontSize: 15, minHeight: 80, textAlignVertical: "top" },
-
-    // Modals & Share Styles
     modalBackdrop: { flex: 1, backgroundColor: "rgba(0,0,0,0.6)", justifyContent: "flex-end", padding: spacing.lg },
     shareMenu: { borderRadius: radius.xl, padding: spacing.lg, gap: spacing.lg, marginBottom: 40, borderWidth: 1 },
     shareOption: { flexDirection: "row", alignItems: "center", gap: spacing.md },

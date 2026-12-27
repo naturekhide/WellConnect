@@ -62,15 +62,15 @@ export async function GET(request: NextRequest) {
         ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
         orderBy: { createdAt: "desc" },
         include: {
-            author: { select: { id: true, name: true, username: true } },
+            author: { select: { id: true, name: true, username: true, image: true } },
             originalPost: {
-                include: { author: { select: { id: true, name: true, username: true } } }
+                include: { author: { select: { id: true, name: true, username: true, image: true } } }
             },
             _count: { select: { replies: true, reactions: true } },
             replies: {
                 take: 2,
                 orderBy: { createdAt: "desc" },
-                include: { author: { select: { id: true, name: true } } },
+                include: { author: { select: { id: true, name: true, image: true } } },
             },
             reactions: { where: { userId: userId } },
         },
@@ -87,7 +87,7 @@ export async function GET(request: NextRequest) {
             anonymous: p.anonymous,
             createdAt: p.createdAt,
             sentiment: p.sentiment,
-            author: p.anonymous ? { id: "anonymous", name: "Anonymous", username: "anonymous" } : p.author,
+            author: p.anonymous ? { id: "anonymous", name: "Anonymous", username: "anonymous", image: null } : p.author,
             circleId: p.circleId,
             replyCount: p._count.replies,
             reactionCount: p._count.reactions,
@@ -101,7 +101,7 @@ export async function GET(request: NextRequest) {
                 author: p.originalPost.author,
             } : null,
             recentReplies: p.replies.map(function (r: any) {
-                return { id: r.id, content: r.content, author: r.anonymous ? { name: "Anonymous" } : r.author };
+                return { id: r.id, content: r.content, author: r.anonymous ? { name: "Anonymous", image: null } : r.author };
             }),
         };
     });
@@ -137,14 +137,12 @@ export async function POST(request: NextRequest) {
         imageUrlsString = JSON.stringify(cleanedUrls);
     }
 
-    // ─── 1. AI SENTIMENT ANALYSIS ───
     var sentimentLabel = "neutral";
     if (content && content.trim().length > 0) {
         var ai = await classifySentiment(content);
         sentimentLabel = ai.sentiment;
     }
 
-    // ─── 2. SAVE POST ───
     var post = await prisma.feedPost.create({
         data: {
             content: content ? content.trim() : "",
@@ -157,7 +155,6 @@ export async function POST(request: NextRequest) {
         },
     });
 
-    // ─── 3. SUPPORT NOTIFICATION (if low, max 2 per 24h) ───
     if (sentimentLabel === "low") {
         var since = new Date(Date.now() - 24 * 60 * 60 * 1000);
 

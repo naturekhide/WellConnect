@@ -1,10 +1,17 @@
 import React, { useEffect, useState } from "react";
 import {
-    View, Text, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator, Alert,
+    View, Text, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator, Alert, Image,
 } from "react-native";
 import { useRouter, useLocalSearchParams } from "expo-router";
 import { getUserProfile, toggleFollow, apiFetch } from "../../src/api/client";
 import { useColors, spacing, radius } from "../../src/theme";
+
+const API_URL = process.env.EXPO_PUBLIC_API_URL || "https://well-connect-web.vercel.app";
+
+function getAvatarUrl(image?: string | null) {
+    if (!image) return null;
+    return image.startsWith("http") ? image : `${API_URL}${image}`;
+}
 
 export default function UserProfileScreen() {
     var router = useRouter();
@@ -79,6 +86,8 @@ export default function UserProfileScreen() {
         );
     }
 
+    var avatarUri = getAvatarUrl(profile.image);
+
     return (
         <View style={[styles.container, { backgroundColor: colors.background }]}>
             <View style={[styles.topBar, { borderBottomColor: colors.border, backgroundColor: colors.background }]}>
@@ -93,12 +102,15 @@ export default function UserProfileScreen() {
 
             <ScrollView contentContainerStyle={styles.content}>
                 <View style={styles.headerBlock}>
-                    {/* 👇 Avatar with green presence dot */}
                     <View style={{ position: "relative" }}>
                         <View style={styles.bigAvatar}>
-                            <Text style={styles.bigAvatarText}>
-                                {profile?.name?.charAt(0) || "U"}
-                            </Text>
+                            {avatarUri ? (
+                                <Image source={{ uri: avatarUri }} style={styles.bigAvatarImage} />
+                            ) : (
+                                <Text style={styles.bigAvatarText}>
+                                    {profile?.name?.charAt(0) || "U"}
+                                </Text>
+                            )}
                         </View>
                         {profile.isOnline && (
                             <View style={[
@@ -111,7 +123,6 @@ export default function UserProfileScreen() {
                     <Text style={[styles.name, { color: colors.textPrimary }]}>{profile.name}</Text>
                     <Text style={[styles.username, { color: colors.textSecondary }]}>@{profile.username || "user"}</Text>
 
-                    {/* 👇 Online status text */}
                     {profile.isOnline && (
                         <View style={{ flexDirection: "row", alignItems: "center", gap: 6, marginTop: spacing.sm }}>
                             <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: "#10b981" }} />
@@ -220,9 +231,10 @@ var styles = StyleSheet.create({
         alignItems: "center",
         justifyContent: "center",
         marginBottom: spacing.lg,
+        overflow: "hidden",
     },
+    bigAvatarImage: { width: "100%", height: "100%" },
     bigAvatarText: { fontSize: 38, fontWeight: "700", color: "#fff" },
-    // 👇 New presence dot for the profile avatar
     profileOnlineDot: {
         position: "absolute",
         bottom: 14,

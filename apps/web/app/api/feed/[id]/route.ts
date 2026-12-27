@@ -6,7 +6,6 @@ export const dynamic = "force-dynamic";
 
 var EDIT_WINDOW_MS = 15 * 60 * 1000;
 
-// Helper to safely parse images
 function parseImages(imgStr: string | null) {
     if (!imgStr || imgStr === "[]" || imgStr === "") return [];
     try {
@@ -34,13 +33,13 @@ export async function GET(
     var post = await prisma.feedPost.findFirst({
         where: { id: params.id, deletedAt: null },
         include: {
-            author: { select: { id: true, name: true, username: true } },
+            author: { select: { id: true, name: true, username: true, image: true } },
             reactions: { select: { type: true, userId: true } },
             replies: {
                 where: { deletedAt: null },
                 orderBy: { createdAt: "asc" },
                 include: {
-                    author: { select: { id: true, name: true, username: true } },
+                    author: { select: { id: true, name: true, username: true, image: true } },
                 },
             },
         },
@@ -86,7 +85,7 @@ export async function GET(
     return NextResponse.json({
         id: post.id,
         content: post.content,
-        imageUrls: parseImages(post.imageUrls), // 👈 Use the safe parser
+        imageUrls: parseImages(post.imageUrls),
         anonymous: post.anonymous,
         sentiment: post.sentiment,
         circleId: post.circleId,
@@ -143,7 +142,7 @@ export async function PATCH(
         where: { id: params.id },
         data: { content: content.trim(), editedAt: new Date() },
         include: {
-            author: { select: { id: true, name: true, username: true } },
+            author: { select: { id: true, name: true, username: true, image: true } },
         },
     });
 

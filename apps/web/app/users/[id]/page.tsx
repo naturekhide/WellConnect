@@ -17,10 +17,9 @@ export default function UserProfilePage() {
     var [toggling, setToggling] = useState(false);
 
     useEffect(function () {
-        // 🚨 Ping the database first to wake it up, then load the profile
         fetch("/api/health")
             .then(() => load())
-            .catch(() => load()); // Fallback
+            .catch(() => load());
     }, [userId]);
 
     var load = async function () {
@@ -108,8 +107,17 @@ export default function UserProfilePage() {
                         background: "linear-gradient(135deg, #10b981, #14b8a6)",
                         color: "#fff", display: "flex", alignItems: "center", justifyContent: "center",
                         fontSize: 38, fontWeight: 700, margin: "0 auto " + S.lg + "px",
+                        overflow: "hidden",
                     }}>
-                        {profile?.name?.charAt(0) || "U"}
+                        {profile.image ? (
+                            <img
+                                src={profile.image}
+                                alt={profile.name || "User"}
+                                style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }}
+                            />
+                        ) : (
+                            profile?.name?.charAt(0) || "U"
+                        )}
                     </div>
                     <p style={{ fontWeight: 700, fontSize: 20, color: C.textPrimary, margin: 0 }}>{profile.name}</p>
                     <p style={{ color: C.textSecondary, fontSize: 14, marginTop: 4, margin: "4px 0 0 0" }}>
@@ -173,7 +181,6 @@ export default function UserProfilePage() {
                     <StatTile value={followState.followingCount} label="Following" />
                 </div>
 
-                {/* 🚨 PUBLIC LINKS SECTION */}
                 {profile?.links && profile.links.length > 0 && (
                     <div style={{ paddingLeft: S.lg, paddingRight: S.lg, marginBottom: S.lg }}>
                         <h2 style={{ fontSize: 13, fontWeight: 600, color: C.textSecondary, marginBottom: S.sm }}>Links</h2>
@@ -205,7 +212,6 @@ export default function UserProfilePage() {
                     </div>
                 )}
 
-                {/* 🚨 RECENT POSTS (INSTAGRAM GRID) */}
                 <div style={{ paddingLeft: S.lg, paddingRight: S.lg, paddingBottom: S.sm }}>
                     <h2 style={{ fontSize: 13, fontWeight: 600, color: C.textSecondary, margin: 0 }}>Recent moments</h2>
                 </div>
