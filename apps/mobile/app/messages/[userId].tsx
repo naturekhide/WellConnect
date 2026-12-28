@@ -191,18 +191,7 @@ export default function ChatScreen() {
                     var newMessages = JSON.parse(event.data);
                     setMessages((prev) => {
                         var uniqueNew = newMessages.filter((nm: any) => !prev.some((pm: any) => pm.id === nm.id));
-
-                        var formattedNew = uniqueNew.map((m: any) => ({
-                            id: m.id,
-                            content: m.content,
-                            createdAt: m.createdAt,
-                            isMine: m.senderId === otherId ? false : true,
-                            sender: m.sender,
-                            replyTo: null,
-                            reactions: []
-                        }));
-
-                        var updated = [...prev, ...formattedNew];
+                        var updated = [...prev, ...uniqueNew];
                         messagesRef.current = updated;
                         return updated;
                     });
@@ -295,7 +284,27 @@ export default function ChatScreen() {
                 messagesRef.current = updatedMsgs;
                 setEditingMessage(null);
             } else {
-                await sendDM(otherId, finalContent, replyingTo?.id);
+                var sent = await sendDM(otherId, finalContent, replyingTo?.id);
+
+                var optimistic = {
+                    id: sent?.id || ("temp-" + Date.now()),
+                    content: finalContent,
+                    createdAt: sent?.createdAt || new Date().toISOString(),
+                    readAt: null,
+                    isMine: true,
+                    sender: sent?.sender || {},
+                    replyTo: replyingTo ? {
+                        id: replyingTo.id,
+                        content: replyingTo.content,
+                        senderName: replyingTo.isMine ? "You" : (other?.name || "User"),
+                    } : null,
+                    reactions: [],
+                };
+
+                var nextMsgs = messagesRef.current.concat([optimistic]);
+                setMessages(nextMsgs);
+                messagesRef.current = nextMsgs;
+
                 setReplyingTo(null);
             }
             setText("");
@@ -374,7 +383,11 @@ export default function ChatScreen() {
                         style={{ flexDirection: "row", alignItems: "center", flex: 1, justifyContent: "center", marginRight: 40 }}
                     >
                         <View style={[styles.avatarSmall, { backgroundColor: MY_BUBBLE }]}>
-                            <Text style={styles.avatarSmallText}>{other.name?.charAt(0) || "U"}</Text>
+                            {other.image ? (
+                                <Image source={{ uri: other.image }} style={{ width: "100%", height: "100%", borderRadius: 20 }} />
+                            ) : (
+                                <Text style={styles.avatarSmallText}>{other.name?.charAt(0) || "U"}</Text>
+                            )}
                         </View>
                         <View>
                             <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
@@ -628,7 +641,7 @@ var styles = StyleSheet.create({
     container: { flex: 1, backgroundColor: BG_COLOR },
     center: { flex: 1, justifyContent: "center", alignItems: "center" },
     header: { flexDirection: "row", alignItems: "center", paddingBottom: spacing.md, borderBottomWidth: 1, borderBottomColor: "#1e293b" },
-    avatarSmall: { width: 40, height: 40, borderRadius: 20, alignItems: "center", justifyContent: "center", marginRight: 12 },
+    avatarSmall: { width: 40, height: 40, borderRadius: 20, alignItems: "center", justifyContent: "center", marginRight: 12, overflow: "hidden" },
     avatarSmallText: { color: "#fff", fontSize: 16, fontWeight: "800" },
     headerName: { fontSize: 16, fontWeight: "700" },
     headerStatus: { fontSize: 12, fontWeight: "600" },

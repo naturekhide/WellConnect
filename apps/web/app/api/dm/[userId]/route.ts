@@ -22,25 +22,31 @@ function getFriendlyMessageText(content: string) {
 
 async function sendPushNotification(expoPushToken: string, title: string, body: string, link?: string) {
     if (!expoPushToken) return;
-    try {
-        await fetch('https://exp.host/--/api/v2/push/send', {
-            method: 'POST',
-            headers: {
-                Accept: 'application/json',
-                'Content-Type': 'application/json',
-            },
-            body: JSON.stringify({
-                to: expoPushToken,
-                sound: 'default',
-                title,
-                body,
-                data: { link: link || "/" },
-                priority: "high",
-                channelId: "default_v3",
-            }),
-        });
-    } catch (e) {
-        console.error("Push error:", e);
+    var payload = {
+        to: expoPushToken,
+        sound: "default",
+        title,
+        body,
+        data: { link: link || "/" },
+        priority: "high",
+        channelId: "default_v3",
+    };
+
+    for (var attempt = 0; attempt < 2; attempt++) {
+        try {
+            var controller = new AbortController();
+            var timeout = setTimeout(function () { controller.abort(); }, 4000);
+            var res = await fetch("https://exp.host/--/api/v2/push/send", {
+                method: "POST",
+                headers: { Accept: "application/json", "Content-Type": "application/json" },
+                body: JSON.stringify(payload),
+                signal: controller.signal,
+            });
+            clearTimeout(timeout);
+            if (res.ok) return;
+        } catch (e) {
+            console.error("Push attempt " + attempt + " failed:", e);
+        }
     }
 }
 
@@ -127,7 +133,7 @@ export async function GET(request: NextRequest, { params }: { params: { userId: 
             id: other.id,
             name: other.name,
             username: other.username,
-            image: other.image, // 👈 Added
+            image: other.image,
         } : null,
     });
 }
@@ -173,21 +179,20 @@ export async function POST(request: NextRequest, { params }: { params: { userId:
     });
 
     if (otherId !== userId) {
-        var receiver = await prisma.user.findUnique({
+        prisma.user.findUnique({
             where: { id: otherId },
             select: { expoPushToken: true },
-        });
-
-        if (receiver?.expoPushToken) {
-            var cleanBody = getFriendlyMessageText(content);
-
-            await sendPushNotification(
-                receiver.expoPushToken,
-                `New message from ${msg.sender.name}`,
-                cleanBody,
-                `/messages/${userId}`
-            );
-        }
+        }).then(function (receiver) {
+            if (receiver?.expoPushToken) {
+                var cleanBody = getFriendlyMessageText(content);
+                sendPushNotification(
+                    receiver.expoPushToken,
+                    `New message from ${msg.sender.name}`,
+                    cleanBody,
+                    `/messages/${userId}`
+                ).catch(function () { });
+            }
+        }).catch(function () { });
     }
 
     return NextResponse.json({
