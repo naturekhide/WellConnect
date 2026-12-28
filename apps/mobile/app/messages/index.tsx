@@ -8,11 +8,14 @@ import {
     TouchableOpacity,
     ActivityIndicator,
     RefreshControl,
+    Image,
 } from "react-native";
 import { useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { getConversations } from "../../src/api/client";
 import { useColors, spacing, radius } from "../../src/theme";
+
+var API_URL = "https://well-connect-web.vercel.app";
 
 const formatMessagePreview = (content: string) => {
     if (!content) return "";
@@ -64,16 +67,22 @@ export default function MessagesInbox() {
     var renderItem = function ({ item }: any) {
         var lastMsg = item.lastMessage;
         var time = lastMsg ? new Date(lastMsg.createdAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : "";
+        var avatarUri = item.user?.image
+            ? (item.user.image.startsWith("http") ? item.user.image : `${API_URL}${item.user.image}`)
+            : null;
 
         return (
             <TouchableOpacity
                 style={[styles.row, { borderBottomColor: colors.border }]}
                 onPress={function () { router.push("/messages/" + item.user.id); }}
             >
-                {/* 👇 Avatar with green presence dot */}
                 <View style={{ position: "relative", marginRight: spacing.md }}>
                     <View style={[styles.avatar, { backgroundColor: colors.primary }]}>
-                        <Text style={styles.avatarText}>{item.user?.name?.charAt(0) || "U"}</Text>
+                        {avatarUri ? (
+                            <Image source={{ uri: avatarUri }} style={styles.avatarImage} />
+                        ) : (
+                            <Text style={styles.avatarText}>{item.user?.name?.charAt(0) || "U"}</Text>
+                        )}
                     </View>
                     {item.isOnline && (
                         <View style={[
@@ -177,9 +186,9 @@ var styles = StyleSheet.create({
     tabs: { flexDirection: "row", paddingHorizontal: spacing.lg, gap: spacing.sm, marginBottom: spacing.md },
     tab: { paddingHorizontal: 16, paddingVertical: 8, borderRadius: radius.full },
     row: { flexDirection: "row", alignItems: "center", padding: spacing.lg, borderBottomWidth: 1 },
-    avatar: { width: 50, height: 50, borderRadius: 25, alignItems: "center", justifyContent: "center" },
+    avatar: { width: 50, height: 50, borderRadius: 25, alignItems: "center", justifyContent: "center", overflow: "hidden" },
+    avatarImage: { width: "100%", height: "100%" },
     avatarText: { color: "#fff", fontSize: 20, fontWeight: "700" },
-    // 👇 New presence dot style
     onlineDot: {
         position: "absolute",
         bottom: 0,

@@ -73,7 +73,7 @@ export async function GET(request: NextRequest) {
                     id: other.id,
                     name: other.name,
                     username: other.username,
-                    image: other.image, // 👈 Added image here
+                    image: other.image, // 👈 now returned
                 } : null,
                 isOnline: isOnline(other?.lastActiveAt),
                 lastMessage: lastMessage

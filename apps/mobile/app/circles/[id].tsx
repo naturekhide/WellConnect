@@ -53,8 +53,8 @@ var REACTIONS = [
     { type: "strength", emoji: "💪" },
     { type: "grateful", emoji: "🙏" },
 ];
-
 var MAX_IMAGES = 4;
+var API_URL = "https://well-connect-web.vercel.app";
 
 function timeAgo(d: string) {
     var diff = Date.now() - new Date(d).getTime();
@@ -72,25 +72,18 @@ function SwipeableMessage({ m, colors, onReply, onLongPress }: any) {
 
     var panResponder = useRef(
         PanResponder.create({
-            onMoveShouldSetPanResponder: (evt, gestureState) => {
-                return gestureState.dx > 10 && Math.abs(gestureState.dy) < 20;
-            },
+            onMoveShouldSetPanResponder: (evt, gestureState) => gestureState.dx > 10 && Math.abs(gestureState.dy) < 20,
             onPanResponderMove: (evt, gestureState) => {
-                if (gestureState.dx > 0 && gestureState.dx < 70) {
-                    translateX.setValue(gestureState.dx);
-                }
+                if (gestureState.dx > 0 && gestureState.dx < 70) translateX.setValue(gestureState.dx);
             },
             onPanResponderRelease: (evt, gestureState) => {
-                if (gestureState.dx > 40) {
-                    onReply();
-                }
+                if (gestureState.dx > 40) onReply();
                 Animated.spring(translateX, { toValue: 0, useNativeDriver: true }).start();
             },
         })
     ).current;
 
     var isMine = m.isMine;
-
     var isVoice = m.content.startsWith("🎤 ");
     var isImage = m.content.startsWith("🖼️ ") || m.content.match(/https?:\/\/.*\.(jpeg|jpg|gif|png|webp)/i);
     var isDoc = m.content.startsWith("📎 ") || m.content.match(/https?:\/\/.*\.(pdf|doc|docx)/i);
@@ -161,7 +154,7 @@ export default function CircleDetailScreen() {
     var insets = useSafeAreaInsets();
 
     var [circle, setCircle] = useState<any>(null);
-    var [loading, setLoading] = useState(true);
+    var [loading, setLoading] = useState(false); // 👈 no blocking screen
     var [tab, setTab] = useState("feed");
     var [joining, setJoining] = useState(false);
 
@@ -176,7 +169,6 @@ export default function CircleDetailScreen() {
     var [editDescription, setEditDescription] = useState("");
     var [savingEdit, setSavingEdit] = useState(false);
 
-    // 👇 NEW: circle menu + report circle states
     var [circleMenuOpen, setCircleMenuOpen] = useState(false);
     var [reportCircleOpen, setReportCircleOpen] = useState(false);
 
@@ -187,7 +179,6 @@ export default function CircleDetailScreen() {
             var data = await getCircle(circleId);
             setCircle(data);
         } catch (e) { }
-        setLoading(false);
     };
 
     var handleJoin = async function () {
@@ -222,9 +213,7 @@ export default function CircleDetailScreen() {
 
             setPendingMembers(list.filter((m: any) => m.status === "pending"));
             setActiveMembers(list.filter((m: any) => m.status === "approved" && m.role !== "creator"));
-        } catch (e) {
-            console.log("Failed to load members", e);
-        }
+        } catch (e) { }
         setLoadingMembers(false);
     };
 
@@ -288,18 +277,19 @@ export default function CircleDetailScreen() {
         ]);
     };
 
-    if (loading) {
-        return (
-            <View style={[styles.center, { backgroundColor: colors.background }]}>
-                <ActivityIndicator size="large" color={colors.primary} />
-            </View>
-        );
-    }
-
     if (!circle) {
         return (
-            <View style={[styles.center, { backgroundColor: colors.background }]}>
-                <Text style={{ color: colors.textSecondary }}>Circle not found</Text>
+            <View style={[styles.container, { backgroundColor: colors.background, paddingTop: insets.top + spacing.sm }]}>
+                <View style={[styles.topBar, { borderBottomColor: colors.border }]}>
+                    <TouchableOpacity onPress={function () { router.back(); }} style={styles.backBtn}>
+                        <Text style={[styles.backText, { color: colors.textPrimary }]}>←</Text>
+                    </TouchableOpacity>
+                    <Text style={[styles.topTitle, { color: colors.textPrimary }]} numberOfLines={1}>Loading...</Text>
+                    <View style={styles.backBtn} />
+                </View>
+                <View style={{ padding: spacing.xl, alignItems: "center" }}>
+                    <ActivityIndicator color={colors.primary} />
+                </View>
             </View>
         );
     }
@@ -471,29 +461,11 @@ export default function CircleDetailScreen() {
                         {isEditing ? (
                             <View>
                                 <Text style={[styles.inputLabel, { color: colors.textSecondary }]}>Circle Name</Text>
-                                <TextInput
-                                    value={editName}
-                                    onChangeText={setEditName}
-                                    style={[styles.input, { color: colors.textPrimary, borderColor: colors.border, backgroundColor: colors.surface }]}
-                                />
-
+                                <TextInput value={editName} onChangeText={setEditName} style={[styles.input, { color: colors.textPrimary, borderColor: colors.border, backgroundColor: colors.surface }]} />
                                 <Text style={[styles.inputLabel, { color: colors.textSecondary }]}>Emoji</Text>
-                                <TextInput
-                                    value={editEmoji}
-                                    onChangeText={setEditEmoji}
-                                    maxLength={2}
-                                    style={[styles.input, { color: colors.textPrimary, borderColor: colors.border, backgroundColor: colors.surface }]}
-                                />
-
+                                <TextInput value={editEmoji} onChangeText={setEditEmoji} maxLength={2} style={[styles.input, { color: colors.textPrimary, borderColor: colors.border, backgroundColor: colors.surface }]} />
                                 <Text style={[styles.inputLabel, { color: colors.textSecondary }]}>Description</Text>
-                                <TextInput
-                                    value={editDescription}
-                                    onChangeText={setEditDescription}
-                                    multiline
-                                    numberOfLines={3}
-                                    style={[styles.input, { height: 100, textAlignVertical: "top", color: colors.textPrimary, borderColor: colors.border, backgroundColor: colors.surface }]}
-                                />
-
+                                <TextInput value={editDescription} onChangeText={setEditDescription} multiline numberOfLines={3} style={[styles.input, { height: 100, textAlignVertical: "top", color: colors.textPrimary, borderColor: colors.border, backgroundColor: colors.surface }]} />
                                 <View style={{ flexDirection: "row", gap: spacing.md, marginTop: spacing.xl }}>
                                     <TouchableOpacity onPress={() => setIsEditing(false)} style={[styles.modalBtn, { backgroundColor: "transparent", borderColor: colors.border, borderWidth: 1 }]}>
                                         <Text style={{ color: colors.textPrimary, fontWeight: "600" }}>Cancel</Text>
@@ -509,9 +481,7 @@ export default function CircleDetailScreen() {
                                     <Text style={{ color: colors.textPrimary, fontWeight: "600" }}>✏️ Edit Circle Details</Text>
                                 </TouchableOpacity>
 
-                                <Text style={{ fontSize: 16, fontWeight: "700", color: colors.textSecondary, marginBottom: spacing.md }}>
-                                    Pending Requests
-                                </Text>
+                                <Text style={{ fontSize: 16, fontWeight: "700", color: colors.textSecondary, marginBottom: spacing.md }}>Pending Requests</Text>
                                 {loadingMembers ? (
                                     <ActivityIndicator color={colors.primary} />
                                 ) : pendingMembers.length === 0 ? (
@@ -535,9 +505,7 @@ export default function CircleDetailScreen() {
                                     ))
                                 )}
 
-                                <Text style={{ fontSize: 16, fontWeight: "700", color: colors.textSecondary, marginTop: spacing.xl, marginBottom: spacing.md }}>
-                                    Current Members
-                                </Text>
+                                <Text style={{ fontSize: 16, fontWeight: "700", color: colors.textSecondary, marginTop: spacing.xl, marginBottom: spacing.md }}>Current Members</Text>
                                 {activeMembers.length === 0 ? (
                                     <Text style={{ color: colors.textTertiary, fontStyle: "italic" }}>No active members yet.</Text>
                                 ) : (
@@ -565,7 +533,6 @@ export default function CircleDetailScreen() {
                 </View>
             </Modal>
 
-            {/* 👇 Circle menu (non-creator) */}
             <Modal visible={circleMenuOpen} transparent animationType="fade" onRequestClose={function () { setCircleMenuOpen(false); }}>
                 <TouchableOpacity style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.5)", justifyContent: "flex-end" }} activeOpacity={1} onPress={function () { setCircleMenuOpen(false); }}>
                     <View style={{ backgroundColor: colors.surface, borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingBottom: 40, paddingTop: 8 }}>
@@ -683,8 +650,6 @@ function CircleFeed({ circleId, colors }: any) {
         }
     };
 
-    if (loading) return <ActivityIndicator style={{ marginTop: spacing.xl }} color={colors.primary} />;
-
     return (
         <View>
             <View style={[styles.composer, { borderBottomColor: colors.border }]}>
@@ -716,18 +681,28 @@ function CircleFeed({ circleId, colors }: any) {
                     </TouchableOpacity>
                 </View>
             </View>
-            {posts.length === 0 ? (
+
+            {loading ? (
+                <ActivityIndicator style={{ marginTop: spacing.xl }} color={colors.primary} />
+            ) : posts.length === 0 ? (
                 <View style={styles.emptyBox}>
                     <Text style={{ fontSize: 40, marginBottom: spacing.md }}>🌿</Text>
                     <Text style={[styles.emptyText, { color: colors.textSecondary }]}>No posts yet. Be the first.</Text>
                 </View>
             ) : (
                 posts.map(function (post: any) {
+                    var postAvatar = post.author?.image
+                        ? (post.author.image.startsWith("http") ? post.author.image : `${API_URL}${post.author.image}`)
+                        : null;
                     return (
                         <View key={post.id} style={[styles.postCard, { borderBottomColor: colors.border }]}>
                             <View style={{ flexDirection: "row", gap: spacing.md }}>
                                 <View style={[styles.postAvatar, { backgroundColor: post.anonymous ? colors.surfaceAlt : colors.primary }]}>
-                                    <Text style={{ fontSize: 15, fontWeight: "700", color: post.anonymous ? colors.textSecondary : "#fff" }}>{post.anonymous ? "🎭" : (post.author?.name?.charAt(0) || "U")}</Text>
+                                    {!post.anonymous && postAvatar ? (
+                                        <Image source={{ uri: postAvatar }} style={{ width: "100%", height: "100%", borderRadius: 20 }} />
+                                    ) : (
+                                        <Text style={{ fontSize: 15, fontWeight: "700", color: post.anonymous ? colors.textSecondary : "#fff" }}>{post.anonymous ? "🎭" : (post.author?.name?.charAt(0) || "U")}</Text>
+                                    )}
                                 </View>
                                 <View style={{ flex: 1, minWidth: 0 }}>
                                     <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start" }}>
@@ -747,13 +722,13 @@ function CircleFeed({ circleId, colors }: any) {
                                             <TouchableOpacity onPress={function () {
                                                 setLightboxImage(post.imageUrls[0].startsWith("http")
                                                     ? post.imageUrls[0]
-                                                    : "https://well-connect-web.vercel.app" + post.imageUrls[0]);
+                                                    : API_URL + post.imageUrls[0]);
                                             }}>
                                                 <Image
                                                     source={{
                                                         uri: post.imageUrls[0].startsWith("http")
                                                             ? post.imageUrls[0]
-                                                            : "https://well-connect-web.vercel.app" + post.imageUrls[0]
+                                                            : API_URL + post.imageUrls[0]
                                                     }}
                                                     style={styles.postImage}
                                                     resizeMode="cover"
@@ -850,7 +825,7 @@ function CircleFeed({ circleId, colors }: any) {
 function CircleChat({ circleId, colors }: any) {
     var insets = useSafeAreaInsets();
     var [messages, setMessages] = useState<any[]>([]);
-    var [loading, setLoading] = useState(true);
+    var [loading, setLoading] = useState(false);
     var [text, setText] = useState("");
     var [sending, setSending] = useState(false);
     var [replyingTo, setReplyingTo] = useState<any>(null);
@@ -858,31 +833,24 @@ function CircleChat({ circleId, colors }: any) {
     var [menuMessage, setMenuMessage] = useState<any>(null);
     var scrollRef = useRef<ScrollView>(null);
     var messagesRef = useRef<any[]>([]);
-
-    // 👇 NEW: report message state
     var [reportTarget, setReportTarget] = useState<any>(null);
 
     useEffect(function () {
         loadInitial();
 
         var es: any;
-
         function connect() {
             var token = getAuthToken();
-            es = new EventSource(`https://well-connect-web.vercel.app/api/circles/${circleId}/messages/stream`, {
-                headers: {
-                    Authorization: `Bearer ${token}`,
-                },
+            es = new EventSource(`${API_URL}/api/circles/${circleId}/messages/stream`, {
+                headers: { Authorization: `Bearer ${token}` },
             } as any);
 
             es.addEventListener("message", (event: any) => {
                 if (event.data) {
                     try {
                         var newMessages = JSON.parse(event.data);
-
                         setMessages((prev) => {
                             var uniqueNew = newMessages.filter((nm: any) => !prev.some((pm: any) => pm.id === nm.id));
-
                             var formattedNew = uniqueNew.map((m: any) => ({
                                 id: m.id,
                                 content: m.content,
@@ -892,30 +860,20 @@ function CircleChat({ circleId, colors }: any) {
                                 replyTo: null,
                                 reactions: []
                             }));
-
                             var updated = [...prev, ...formattedNew];
                             messagesRef.current = updated;
-
                             setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 100);
-
                             return updated;
                         });
-                    } catch (e) {
-                        console.error("Failed to parse SSE data", e);
-                    }
+                    } catch (e) { }
                 }
             });
 
-            es.addEventListener("close", () => {
-                setTimeout(connect, 1000);
-            });
+            es.addEventListener("close", () => { setTimeout(connect, 1000); });
         }
 
         connect();
-
-        return function () {
-            if (es) es.close();
-        };
+        return function () { if (es) es.close(); };
     }, [circleId]);
 
     var loadInitial = async function () {
@@ -924,7 +882,6 @@ function CircleChat({ circleId, colors }: any) {
             setMessages(data.messages || []);
             messagesRef.current = data.messages || [];
         } catch (e) { }
-        setLoading(false);
     };
 
     var handleSend = async function () {
@@ -947,13 +904,9 @@ function CircleChat({ circleId, colors }: any) {
     var handleReaction = async function (msgId: string, emoji: string) {
         setMenuMessage(null);
         try {
-            console.log("Reacting to", msgId, "with", emoji);
             await reactToCircleMessage(circleId, msgId, emoji);
             loadInitial();
-        } catch (e) {
-            Alert.alert("Error", "Could not react to message");
-            console.log("Reaction Error:", e);
-        }
+        } catch (e) { }
     };
 
     var confirmDelete = function (messageId: string) {
@@ -969,8 +922,6 @@ function CircleChat({ circleId, colors }: any) {
             }
         ]);
     };
-
-    if (loading) return <ActivityIndicator style={{ marginTop: spacing.xl }} color={colors.primary} />;
 
     return (
         <View style={{ flex: 1 }}>
@@ -1021,10 +972,7 @@ function CircleChat({ circleId, colors }: any) {
 
                     {text.trim().length === 0 && !editingMessage ? (
                         <View style={{ width: 40, height: 40, justifyContent: 'center', alignItems: 'center' }}>
-                            <VoiceNoteButton
-                                circleId={circleId}
-                                onSent={function () { }}
-                            />
+                            <VoiceNoteButton circleId={circleId} onSent={function () { }} />
                         </View>
                     ) : (
                         <TouchableOpacity
@@ -1083,7 +1031,6 @@ function CircleChat({ circleId, colors }: any) {
                                     </TouchableOpacity>
                                 )}
 
-                                {/* 👇 Report (only if not mine) */}
                                 {!menuMessage.isMine && (
                                     <TouchableOpacity
                                         style={{ flexDirection: "row", alignItems: "center", padding: 16, borderBottomWidth: 1, borderBottomColor: colors.borderLight }}
@@ -1107,7 +1054,6 @@ function CircleChat({ circleId, colors }: any) {
                 </TouchableOpacity>
             </Modal>
 
-            {/* 👇 Report message modal */}
             <ReportModal
                 visible={reportTarget !== null}
                 onClose={function () { setReportTarget(null); }}
@@ -1136,9 +1082,7 @@ function CircleMembersList({ circleId, colors }: any) {
             var data = await getCircleMembers(circleId);
             var list = Array.isArray(data) ? data : (data.members || []);
             setMembers(list);
-        } catch (e) {
-            console.log("Error loading members", e);
-        }
+        } catch (e) { }
         setLoading(false);
     };
 
@@ -1159,14 +1103,21 @@ function CircleMembersList({ circleId, colors }: any) {
         <View style={{ padding: spacing.lg }}>
             {members.map(function (m: any) {
                 var isCreator = m.role === "creator";
+                var avatarUri = m.user?.image
+                    ? (m.user.image.startsWith("http") ? m.user.image : `${API_URL}${m.user.image}`)
+                    : null;
 
                 return (
                     <View key={m.id} style={[styles.memberRow, { backgroundColor: colors.surface }]}>
                         <View style={{ position: "relative" }}>
                             <View style={[styles.memberAvatar, { backgroundColor: colors.primary }]}>
-                                <Text style={{ color: "#fff", fontWeight: "700" }}>
-                                    {m.user?.name?.charAt(0) || "U"}
-                                </Text>
+                                {avatarUri ? (
+                                    <Image source={{ uri: avatarUri }} style={{ width: "100%", height: "100%", borderRadius: 18 }} />
+                                ) : (
+                                    <Text style={{ color: "#fff", fontWeight: "700" }}>
+                                        {m.user?.name?.charAt(0) || "U"}
+                                    </Text>
+                                )}
                             </View>
                             {m.isOnline && (
                                 <View style={[
@@ -1237,7 +1188,7 @@ var styles = StyleSheet.create({
     emptyBox: { alignItems: "center", paddingVertical: spacing.xxl },
     emptyText: { fontSize: 14 },
     postCard: { padding: spacing.lg, borderBottomWidth: 1 },
-    postAvatar: { width: 40, height: 40, borderRadius: 20, alignItems: "center", justifyContent: "center" },
+    postAvatar: { width: 40, height: 40, borderRadius: 20, alignItems: "center", justifyContent: "center", overflow: "hidden" },
     postName: { fontSize: 15, fontWeight: "700" },
     postText: { fontSize: 15, marginTop: 4, lineHeight: 21 },
     postImage: { width: "100%", height: 200, borderRadius: radius.md },
@@ -1247,7 +1198,7 @@ var styles = StyleSheet.create({
     chatInput: { flex: 1, paddingHorizontal: spacing.md, paddingVertical: spacing.sm, borderRadius: radius.md, borderWidth: 1, fontSize: 14, maxHeight: 100 },
     chatSend: { width: 40, height: 40, borderRadius: 20, alignItems: "center", justifyContent: "center" },
     memberRow: { flexDirection: "row", alignItems: "center", gap: spacing.md, padding: spacing.md, borderRadius: radius.md, marginBottom: spacing.sm },
-    memberAvatar: { width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center" },
+    memberAvatar: { width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center", overflow: "hidden" },
     creatorBadge: { fontSize: 10, fontWeight: "600", paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4 },
     bubble: { paddingHorizontal: spacing.md, paddingVertical: spacing.sm, borderRadius: radius.lg },
     time: { fontSize: 10, opacity: 0.7, marginTop: 4 },

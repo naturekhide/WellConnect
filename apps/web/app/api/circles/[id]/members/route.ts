@@ -26,7 +26,7 @@ export async function GET(request: NextRequest, { params }: { params: { id: stri
             ...(isCreator ? {} : { status: "approved" })
         },
         include: {
-            user: { select: { id: true, name: true, username: true, lastActiveAt: true } },
+            user: { select: { id: true, name: true, username: true, image:true,  lastActiveAt: true } },
         },
         orderBy: { joinedAt: "desc" }
     });

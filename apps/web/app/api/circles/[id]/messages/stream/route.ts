@@ -9,6 +9,7 @@ export async function GET(request: NextRequest, { params }: { params: { id: stri
     if (!userId) return new Response("Unauthorized", { status: 401 });
 
     var circleId = params.id;
+    var myId = userId as string;
 
     var responseStream = new ReadableStream({
         start(controller) {
@@ -19,23 +20,60 @@ export async function GET(request: NextRequest, { params }: { params: { id: stri
                 try {
                     var newMessages = await prisma.circleMessage.findMany({
                         where: {
-                            circleId: circleId as string,
+                            circleId: circleId,
                             deletedAt: null,
                             createdAt: { gt: lastChecked },
                         },
                         include: {
-                            user: { select: { id: true, name: true, username: true } },
+                            user: { select: { id: true, name: true, username: true, image: true } },
+                            replyTo: {
+                                include: {
+                                    user: { select: { name: true } },
+                                },
+                            },
+                            reactions: true,
                         },
                         orderBy: { createdAt: "asc" },
                     });
 
                     if (newMessages.length > 0) {
                         lastChecked = new Date(newMessages[newMessages.length - 1].createdAt);
-                        var data = `data: ${JSON.stringify(newMessages)}\n\n`;
+
+                        var formatted = newMessages.map(function (m: any) {
+                            var reactionCounts: any = {};
+                            var msgReactions = (m.reactions || []) as any[];
+
+                            msgReactions.forEach((r: any) => {
+                                reactionCounts[r.emoji] = (reactionCounts[r.emoji] || 0) + 1;
+                            });
+
+                            var groupedReactions = Object.keys(reactionCounts).map((emoji) => ({
+                                emoji,
+                                count: reactionCounts[emoji],
+                            }));
+
+                            return {
+                                id: m.id,
+                                content: m.content,
+                                createdAt: m.createdAt,
+                                isMine: m.userId === myId,
+                                user: m.user,
+                                replyTo: m.replyTo
+                                    ? {
+                                        id: m.replyTo.id,
+                                        content: m.replyTo.content,
+                                        senderName: m.replyTo.user?.name || "User",
+                                    }
+                                    : null,
+                                reactions: groupedReactions,
+                            };
+                        });
+
+                        var data = `data: ${JSON.stringify(formatted)}\n\n`;
                         controller.enqueue(encoder.encode(data));
                     }
                 } catch (e) {
-                    console.error("SSE Error:", e);
+                    console.error("Circle SSE Error:", e);
                 }
             }, 1000);
 
@@ -43,7 +81,7 @@ export async function GET(request: NextRequest, { params }: { params: { id: stri
                 clearInterval(interval);
                 try { controller.close(); } catch (e) { }
             });
-        }
+        },
     });
 
     return new Response(responseStream, {

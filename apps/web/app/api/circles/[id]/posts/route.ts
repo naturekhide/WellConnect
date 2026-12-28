@@ -26,17 +26,17 @@ export async function GET(
     var cursor = url.searchParams.get("cursor");
 
     var posts = await prisma.feedPost.findMany({
-        where: { circleId: params.id },
+        where: { circleId: params.id, deletedAt: null },
         take: limit + 1,
         ...(cursor ? { skip: 1, cursor: { id: cursor } } : {}),
         orderBy: { createdAt: "desc" },
         include: {
-            author: { select: { id: true, name: true, username: true } },
+            author: { select: { id: true, name: true, username: true, image: true } },
             reactions: { select: { type: true, userId: true } },
             _count: { select: { replies: true } },
-            originalPost: { // 👈 Include original post for Reposts
+            originalPost: {
                 include: {
-                    author: { select: { id: true, name: true, username: true } }
+                    author: { select: { id: true, name: true, username: true, image: true } }
                 }
             }
         },
@@ -72,8 +72,8 @@ export async function GET(
             circleId: post.circleId,
             createdAt: post.createdAt,
             editedAt: post.editedAt,
-            author: post.anonymous ? null : post.author, // Keep this so frontend knows to hide the name
-            originalPost: post.originalPost, // 👈 Pass the original post for reposts
+            author: post.anonymous ? null : post.author,
+            originalPost: post.originalPost,
             reactions: rc,
             myReaction: mine,
             replyCount: post._count.replies,

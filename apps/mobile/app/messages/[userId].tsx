@@ -157,7 +157,7 @@ export default function ChatScreen() {
     var [messages, setMessages] = useState<any[]>([]);
     var messagesRef = useRef<any[]>([]);
 
-    var [loading, setLoading] = useState(true);
+    var [loading, setLoading] = useState(false); // 👈 start false
     var [text, setText] = useState("");
     var [sending, setSending] = useState(false);
     var [other, setOther] = useState<any>(null);
@@ -225,19 +225,21 @@ export default function ChatScreen() {
 
     var loadInitial = async function () {
         try {
-            var profileRes = await getUserProfile(otherId).catch(() => null);
+            var results = await Promise.all([
+                getUserProfile(otherId).catch(() => null),
+                getDMMessages(otherId).catch((err) => {
+                    if (err.message && err.message.includes("403")) setIsBlocked(true);
+                    return null;
+                }),
+            ]);
+
+            var profileRes = results[0];
+            var msgRes = results[1];
+
             if (profileRes) {
                 setOther(profileRes);
                 setOtherIsOnline(profileRes.isOnline || false);
             }
-
-            var msgRes = await getDMMessages(otherId).catch((err) => {
-                if (err.message && err.message.includes("403")) {
-                    setIsBlocked(true);
-                }
-                return null;
-            });
-
             if (msgRes) {
                 setMessages(msgRes.messages || []);
                 messagesRef.current = msgRes.messages || [];
@@ -246,7 +248,6 @@ export default function ChatScreen() {
                 }
             }
         } catch (e) { }
-        setLoading(false);
     };
 
     var handleTyping = function () {
@@ -361,14 +362,7 @@ export default function ChatScreen() {
         }
     };
 
-    if (loading) {
-        return (
-            <View style={[styles.center, { backgroundColor: BG_COLOR, paddingTop: insets.top }]}>
-                <ActivityIndicator size="large" color={MY_BUBBLE} />
-            </View>
-        );
-    }
-
+    // No blocking loading screen — render UI immediately
     return (
         <KeyboardAvoidingView style={[styles.container, { backgroundColor: BG_COLOR }]} behavior={Platform.OS === "ios" ? "padding" : undefined} keyboardVerticalOffset={Platform.OS === "ios" ? 90 : 0}>
 
@@ -384,7 +378,7 @@ export default function ChatScreen() {
                     >
                         <View style={[styles.avatarSmall, { backgroundColor: MY_BUBBLE }]}>
                             {other.image ? (
-                                <Image source={{ uri: other.image }} style={{ width: "100%", height: "100%", borderRadius: 20 }} />
+                                <Image source={{ uri: other.image.startsWith("http") ? other.image : `${API_URL}${other.image}` }} style={{ width: "100%", height: "100%", borderRadius: 20 }} />
                             ) : (
                                 <Text style={styles.avatarSmallText}>{other.name?.charAt(0) || "U"}</Text>
                             )}
