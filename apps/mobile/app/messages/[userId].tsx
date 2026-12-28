@@ -157,7 +157,7 @@ export default function ChatScreen() {
     var [messages, setMessages] = useState<any[]>([]);
     var messagesRef = useRef<any[]>([]);
 
-    var [loading, setLoading] = useState(false); // 👈 start false
+    var [messagesLoaded, setMessagesLoaded] = useState(false);
     var [text, setText] = useState("");
     var [sending, setSending] = useState(false);
     var [other, setOther] = useState<any>(null);
@@ -248,6 +248,7 @@ export default function ChatScreen() {
                 }
             }
         } catch (e) { }
+        setMessagesLoaded(true);
     };
 
     var handleTyping = function () {
@@ -362,7 +363,6 @@ export default function ChatScreen() {
         }
     };
 
-    // No blocking loading screen — render UI immediately
     return (
         <KeyboardAvoidingView style={[styles.container, { backgroundColor: BG_COLOR }]} behavior={Platform.OS === "ios" ? "padding" : undefined} keyboardVerticalOffset={Platform.OS === "ios" ? 90 : 0}>
 
@@ -371,31 +371,29 @@ export default function ChatScreen() {
                     <Ionicons name="chevron-back" size={28} color="#fff" />
                 </TouchableOpacity>
 
-                {other && (
-                    <TouchableOpacity
-                        onPress={function () { router.push("/users/" + otherId); }}
-                        style={{ flexDirection: "row", alignItems: "center", flex: 1, justifyContent: "center", marginRight: 40 }}
-                    >
-                        <View style={[styles.avatarSmall, { backgroundColor: MY_BUBBLE }]}>
-                            {other.image ? (
-                                <Image source={{ uri: other.image.startsWith("http") ? other.image : `${API_URL}${other.image}` }} style={{ width: "100%", height: "100%", borderRadius: 20 }} />
-                            ) : (
-                                <Text style={styles.avatarSmallText}>{other.name?.charAt(0) || "U"}</Text>
+                <TouchableOpacity
+                    onPress={function () { if (other) router.push("/users/" + otherId); }}
+                    style={{ flexDirection: "row", alignItems: "center", flex: 1, justifyContent: "center", marginRight: 40 }}
+                >
+                    <View style={[styles.avatarSmall, { backgroundColor: MY_BUBBLE }]}>
+                        {other?.image ? (
+                            <Image source={{ uri: other.image.startsWith("http") ? other.image : `${API_URL}${other.image}` }} style={{ width: "100%", height: "100%", borderRadius: 20 }} />
+                        ) : (
+                            <Text style={styles.avatarSmallText}>{other?.name?.charAt(0) || "…"}</Text>
+                        )}
+                    </View>
+                    <View>
+                        <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+                            <Text style={[styles.headerName, { color: "#fff" }]}>{other?.name || "Loading..."}</Text>
+                            {otherIsOnline && (
+                                <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: "#10b981" }} />
                             )}
                         </View>
-                        <View>
-                            <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-                                <Text style={[styles.headerName, { color: "#fff" }]}>{other.name}</Text>
-                                {otherIsOnline && (
-                                    <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: "#10b981" }} />
-                                )}
-                            </View>
-                            <Text style={[styles.headerStatus, { color: "#64748b" }]}>
-                                {otherIsOnline ? "Online" : `@${other.username || "user"}`}
-                            </Text>
-                        </View>
-                    </TouchableOpacity>
-                )}
+                        <Text style={[styles.headerStatus, { color: "#64748b" }]}>
+                            {otherIsOnline ? "Online" : (other ? `@${other.username || "user"}` : "")}
+                        </Text>
+                    </View>
+                </TouchableOpacity>
 
                 <TouchableOpacity style={{ padding: spacing.sm }}>
                     <Ionicons name="ellipsis-vertical" size={24} color="#fff" />
@@ -403,13 +401,17 @@ export default function ChatScreen() {
             </View>
 
             <ScrollView ref={scrollRef} contentContainerStyle={styles.messagesContent} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
-                {isBlocked && (
+                {messagesLoaded && isBlocked && (
                     <View style={{ padding: spacing.md, backgroundColor: "#ef444420", borderRadius: radius.md, marginBottom: spacing.md, borderWidth: 1, borderColor: "#ef4444" }}>
                         <Text style={{ color: "#ef4444", fontWeight: "600", textAlign: "center" }}>You cannot interact with this user right now.</Text>
                     </View>
                 )}
 
-                {messages.length === 0 && !isBlocked ? (
+                {!messagesLoaded ? (
+                    <View style={styles.emptyBox}>
+                        <ActivityIndicator size="large" color={MY_BUBBLE} />
+                    </View>
+                ) : messages.length === 0 && !isBlocked ? (
                     <View style={styles.emptyBox}>
                         <Text style={{ fontSize: 40, marginBottom: spacing.md }}>💬</Text>
                         <Text style={{ color: "#64748b" }}>Say hi to start the conversation.</Text>
