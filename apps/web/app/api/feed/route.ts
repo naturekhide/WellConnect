@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { getCurrentUserId } from "@/lib/get-user";
 import { classifySentiment } from "@/lib/ai";
 import { sendPushNotification } from "@/lib/push";
+import { runCareMonitor } from "@/lib/care-monitor";
 
 export const dynamic = "force-dynamic";
 
@@ -182,6 +183,11 @@ export async function POST(request: NextRequest) {
 
             await sendPushNotification(userId, title, notifBody, { link: "/notifications" });
         }
+    }
+
+    // ─── WELLCONNECT CARE MONITOR ───
+    if (content && content.trim().length > 0) {
+        runCareMonitor(userId, content, anonymous ? "feed_anonymous" : "feed").catch(function () { });
     }
 
     return NextResponse.json(post);

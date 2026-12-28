@@ -489,6 +489,15 @@ export default function YouScreen() {
 
                 <Text style={[styles.sectionTitle, { color: colors.textSecondary }]}>Account</Text>
                 <View style={[styles.menu, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+                    {/* 👇 NEW: WellConnect Care */}
+                    <TouchableOpacity style={[styles.menuItem, { borderBottomColor: colors.borderLight }]} onPress={function () { router.push("/care"); }}>
+                        <Text style={styles.menuIcon}>🫂</Text>
+                        <View style={styles.menuContent}>
+                            <Text style={[styles.menuText, { color: colors.textPrimary }]}>WellConnect Care</Text>
+                        </View>
+                        <Text style={[styles.menuArrow, { color: colors.textTertiary }]}>›</Text>
+                    </TouchableOpacity>
+
                     <TouchableOpacity style={[styles.menuItem, { borderBottomColor: colors.borderLight }]} onPress={function () { router.push("/achievements"); }}>
                         <Text style={styles.menuIcon}>🏆</Text>
                         <View style={styles.menuContent}>
@@ -570,25 +579,13 @@ var styles = StyleSheet.create({
     avatar: { width: 88, height: 88, borderRadius: 44, justifyContent: "center", alignItems: "center", marginBottom: spacing.md, overflow: "hidden" },
     avatarImage: { width: "100%", height: "100%" },
     avatarText: { fontSize: 36, fontWeight: "700", color: "#fff" },
-    avatarOverlay: { position: "absolute", top: 0, left: 0, right: 0, bottom: 0, backgroundColor: "rgba(0,0,0,0.45)", justifyContent: "center", alignItems: "center", },
+    avatarOverlay: { position: "absolute", top: 0, left: 0, right: 0, bottom: 0, backgroundColor: "rgba(0,0,0,0.45)", justifyContent: "center", alignItems: "center" },
     cameraBadge: { position: "absolute", bottom: 12, right: -2, width: 28, height: 28, borderRadius: 14, borderWidth: 1, justifyContent: "center", alignItems: "center" },
     name: { fontSize: 22, fontWeight: "700" },
     username: { fontSize: 14, marginTop: 2 },
     email: { fontSize: 12, marginTop: 4 },
-    editProfileBtn: {
-        marginTop: spacing.sm,
-        paddingVertical: 6,
-        paddingHorizontal: 14,
-        borderRadius: 20,
-        borderWidth: 1,
-    },
-    editCard: {
-        borderRadius: radius.lg,
-        borderWidth: 1,
-        padding: spacing.md,
-        gap: spacing.xs,
-        ...shadow.sm,
-    },
+    editProfileBtn: { marginTop: spacing.sm, paddingVertical: 6, paddingHorizontal: 14, borderRadius: 20, borderWidth: 1 },
+    editCard: { borderRadius: radius.lg, borderWidth: 1, padding: spacing.md, gap: spacing.xs, ...shadow.sm },
     fieldLabel: { fontSize: 12, fontWeight: "600", marginTop: 4 },
     statsRow: { flexDirection: "row", gap: spacing.sm },
     statCard: { flex: 1, borderRadius: radius.lg, padding: spacing.md, alignItems: "center", borderWidth: 1, ...shadow.sm },

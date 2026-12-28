@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { getCurrentUserId } from "@/lib/get-user";
 import { classifySentiment, analyzeEmotion } from "@/lib/ai";
 import { sendPushNotification } from "@/lib/push";
+import { runCareMonitor } from "@/lib/care-monitor";
 
 export const dynamic = "force-dynamic";
 
@@ -50,7 +51,7 @@ export async function POST(request: NextRequest) {
         },
     });
 
-    // ─── 3. GENTLE CHECK-IN (if low, max 2 per 24h) ───
+    // ─── 3. GENTLE CHECK-IN (existing) ───
     if (sentimentLabel === "low") {
         var since = new Date(Date.now() - 24 * 60 * 60 * 1000);
 
@@ -79,6 +80,9 @@ export async function POST(request: NextRequest) {
             await sendPushNotification(userId, title, notifBody, { link: "/notifications" });
         }
     }
+
+    // ─── 4. WELLCONNECT CARE MONITOR (urgent bypass + consented pattern scan) ───
+    runCareMonitor(userId, content, "journal").catch(function () { });
 
     return NextResponse.json(journal);
 }

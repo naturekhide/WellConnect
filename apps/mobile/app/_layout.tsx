@@ -84,6 +84,7 @@ export default function RootLayout() {
                 <Stack.Screen name="auth/register" />
                 <Stack.Screen name="onboarding" />
                 <Stack.Screen name="(tabs)" />
+                <Stack.Screen name="care" />
                 <Stack.Screen name="achievements" />
                 <Stack.Screen name="notifications" />
                 <Stack.Screen name="privacy" />
