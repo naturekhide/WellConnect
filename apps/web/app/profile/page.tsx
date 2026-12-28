@@ -1,56 +1,47 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import { useRouter } from "next/navigation";
-import Link from "next/link";
 import { useColors, S, R } from "@/lib/theme";
 
-export default function ProfilePage() {
+export default function WebProfilePage() {
     var C = useColors();
     var router = useRouter();
-    var [profile, setProfile] = useState<any>(null);
-    var [name, setName] = useState("");
-    var [username, setUsername] = useState("");
-    var [loading, setLoading] = useState(true);
-    var [saving, setSaving] = useState(false);
-    var [message, setMessage] = useState("");
-    var [showEdit, setShowEdit] = useState(false);
-    var [streak, setStreak] = useState(0);
-    var [deleting, setDeleting] = useState(false);
-    var [downloading, setDownloading] = useState(false);
-    var [downloadingPdf, setDownloadingPdf] = useState(false);
 
-    // 🚨 Linktree States
+    var [profile, setProfile] = useState<any>(null);
+    var [loading, setLoading] = useState(true);
+    var [editing, setEditing] = useState(false);
+    var [editName, setEditName] = useState("");
+    var [editUsername, setEditUsername] = useState("");
+    var [saving, setSaving] = useState(false);
+    var [uploadingAvatar, setUploadingAvatar] = useState(false);
+
+    // Linktree states
     var [links, setLinks] = useState<any[]>([]);
     var [showAddLink, setShowAddLink] = useState(false);
     var [newLinkTitle, setNewLinkTitle] = useState("");
     var [newLinkUrl, setNewLinkUrl] = useState("");
     var [savingLink, setSavingLink] = useState(false);
 
+    // Download / Logout states
+    var [downloadingPdf, setDownloadingPdf] = useState(false);
+    var [downloadingJson, setDownloadingJson] = useState(false);
+
+    var fileInputRef = useRef<HTMLInputElement>(null);
+
     useEffect(function () {
-        fetchProfile();
+        loadAll();
     }, []);
 
-    var fetchProfile = async function () {
+    var loadAll = async function () {
         try {
             var r = await fetch("/api/profile");
             if (r.ok) {
                 var data = await r.json();
                 setProfile(data);
-                setName(data.name || "");
-                setUsername(data.username || "");
-
-                if (data.id) {
-                    fetchLinks(data.id);
-                }
-            } else if (r.status === 401) {
-                router.push("/login");
-            }
-
-            var statsRes = await fetch("/api/mood/stats");
-            if (statsRes.ok) {
-                var stats = await statsRes.json();
-                if (stats) setStreak(stats.streak || 0);
+                setEditName(data.name || "");
+                setEditUsername(data.username || "");
+                if (data.id) fetchLinks(data.id);
             }
         } catch (e) { }
         setLoading(false);
@@ -64,6 +55,66 @@ export default function ProfilePage() {
                 setLinks(data.links || []);
             }
         } catch (e) { }
+    };
+
+    var handleAvatarPick = async function (e: React.ChangeEvent<HTMLInputElement>) {
+        var file = e.target.files?.[0];
+        if (!file) return;
+        setUploadingAvatar(true);
+        try {
+            var formData = new FormData();
+            formData.append("files", file);
+
+            var uploadRes = await fetch("/api/upload/multi", {
+                method: "POST",
+                body: formData,
+            });
+            var uploadData = await uploadRes.json();
+            var url = uploadData?.urls?.[0];
+            if (!url) throw new Error("Upload did not return a URL");
+
+            var saveRes = await fetch("/api/profile", {
+                method: "PUT",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ image: url }),
+            });
+            if (!saveRes.ok) throw new Error("Failed to save avatar");
+
+            var updated = await saveRes.json();
+            setProfile(updated);
+        } catch (err: any) {
+            alert(err?.message || "Could not upload avatar");
+        }
+        setUploadingAvatar(false);
+        e.target.value = "";
+    };
+
+    var handleSaveProfile = async function () {
+        if (!editName.trim()) {
+            alert("Name cannot be empty");
+            return;
+        }
+        setSaving(true);
+        try {
+            var r = await fetch("/api/profile", {
+                method: "PUT",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    name: editName.trim(),
+                    username: editUsername.trim() || undefined,
+                }),
+            });
+            if (!r.ok) {
+                var err = await r.json();
+                throw new Error(err.error || "Failed to update profile");
+            }
+            var updated = await r.json();
+            setProfile(updated);
+            setEditing(false);
+        } catch (err: any) {
+            alert(err?.message || "Could not save profile");
+        }
+        setSaving(false);
     };
 
     var handleAddLink = async function () {
@@ -83,16 +134,18 @@ export default function ProfilePage() {
                 setShowAddLink(false);
             } else {
                 var err = await r.json();
-                alert("Failed to add link: " + (err.error || "Unknown error"));
+                alert(err.error || "Failed to add link");
             }
-        } catch (e) { }
+        } catch (e) {
+            alert("Something went wrong");
+        }
         setSavingLink(false);
     };
 
     var handleDeleteLink = async function (linkId: string) {
-        if (!window.confirm("Delete this link?")) return;
+        if (!confirm("Delete this link?")) return;
         try {
-            var r = await fetch(`/api/users/${profile.id}/links?linkId=${linkId}`, {
+            var r = await fetch(`/api/users/${profile?.id}/links?linkId=${linkId}`, {
                 method: "DELETE",
             });
             if (r.ok) {
@@ -101,353 +154,160 @@ export default function ProfilePage() {
         } catch (e) { }
     };
 
-    var handleSave = async function () {
-        setSaving(true);
-        setMessage("");
-
-        try {
-            var r = await fetch("/api/profile", {
-                method: "PUT",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ name, username }),
-            });
-
-            if (r.ok) {
-                var updated = await r.json();
-                setProfile(updated);
-                setMessage("Profile updated ✅");
-                setTimeout(function () { setMessage(""); setShowEdit(false); }, 2000);
-            } else {
-                var err = await r.json();
-                setMessage(err.error || "Failed to update");
-            }
-        } catch (e) {
-            setMessage("Something went wrong");
-        }
-
-        setSaving(false);
-    };
-
-    var handleSignOut = async function () {
-        var { signOut } = await import("next-auth/react");
-        await signOut({ redirect: false });
-        router.push("/login");
-        router.refresh();
-    };
-
-    var handleDeleteAccount = async function () {
-        if (!window.confirm("Are you absolutely sure? This will delete your account, posts, messages, and all data permanently. This cannot be undone.")) {
-            return;
-        }
-
-        setDeleting(true);
-        try {
-            var r = await fetch("/api/users/delete", { method: "DELETE" });
-            if (r.ok) {
-                var { signOut } = await import("next-auth/react");
-                await signOut({ redirect: false });
-                router.push("/login");
-                router.refresh();
-            } else {
-                alert("Failed to delete account. Please try again.");
-                setDeleting(false);
-            }
-        } catch (e) {
-            alert("An error occurred.");
-            setDeleting(false);
-        }
-    };
-
-    var handleDownloadData = async function () {
-        setDownloading(true);
-        try {
-            var r = await fetch("/api/users/export");
-            if (r.ok) {
-                var blob = await r.blob();
-                var url = window.URL.createObjectURL(blob);
-                var a = document.createElement("a");
-                a.href = url;
-                a.download = "wellconnect-data-" + (profile?.username || "export") + ".json";
-                document.body.appendChild(a);
-                a.click();
-                a.remove();
-                window.URL.revokeObjectURL(url);
-            } else {
-                alert("Failed to download data. Please try again.");
-            }
-        } catch (e) {
-            alert("An error occurred while downloading.");
-        }
-        setDownloading(false);
-    };
-
     var handleDownloadPdf = async function () {
         setDownloadingPdf(true);
         try {
-            var r = await fetch("/api/users/export-pdf");
-            if (r.ok) {
-                var blob = await r.blob();
-                var url = window.URL.createObjectURL(blob);
-                var a = document.createElement("a");
-                a.href = url;
-                a.download = "wellconnect-report-" + (profile?.username || "export") + ".pdf";
-                document.body.appendChild(a);
-                a.click();
-                a.remove();
-                window.URL.revokeObjectURL(url);
-            } else {
-                alert("Failed to generate PDF. Please try again.");
-            }
-        } catch (e) {
-            alert("An error occurred.");
-        }
+            window.open("/api/users/export-pdf", "_blank");
+        } catch (e) { }
         setDownloadingPdf(false);
     };
 
-    var formatDate = function (d: string) {
-        return new Date(d).toLocaleDateString("en-US", { year: "numeric", month: "long" });
+    var handleDownloadJson = async function () {
+        setDownloadingJson(true);
+        try {
+            window.open("/api/users/export", "_blank");
+        } catch (e) { }
+        setDownloadingJson(false);
+    };
+
+    var handleSignOut = async function () {
+        try {
+            await fetch("/api/auth/signout", { method: "POST" });
+        } catch (e) { }
+        router.replace("/login");
     };
 
     if (loading) {
         return (
             <main style={{ display: "flex", alignItems: "center", justifyContent: "center", minHeight: "100vh", background: C.background }}>
-                <p style={{ color: C.textSecondary }}>Loading...</p>
+                <p style={{ color: C.textSecondary }}>Loading profile...</p>
             </main>
         );
     }
 
-    var success = message.indexOf("✅") !== -1;
+    if (!profile) {
+        return (
+            <main style={{ display: "flex", alignItems: "center", justifyContent: "center", minHeight: "100vh", background: C.background }}>
+                <p style={{ color: C.textSecondary }}>Profile not found</p>
+            </main>
+        );
+    }
 
     return (
         <main style={{ background: C.background, minHeight: "100vh" }}>
             <div style={{ maxWidth: 600, margin: "0 auto", paddingBottom: 100 }}>
 
-                <div style={{ padding: S.xl, paddingTop: 60, textAlign: "center" }}>
-                    <div style={{
-                        width: 96,
-                        height: 96,
-                        borderRadius: R.full,
-                        background: "linear-gradient(135deg, #10b981, #14b8a6)",
-                        color: "#fff",
-                        display: "flex",
-                        alignItems: "center",
-                        justifyContent: "center",
-                        fontSize: 38,
-                        fontWeight: 700,
-                        margin: "0 auto " + S.lg + "px",
-                    }}>
-                        {profile?.name?.charAt(0) || "U"}
-                    </div>
-                    <p style={{ fontWeight: 700, fontSize: 20, color: C.textPrimary, margin: 0 }}>{profile?.name}</p>
-                    <p style={{ color: C.textSecondary, fontSize: 14, marginTop: 4, margin: "4px 0 0 0" }}>
-                        @{profile?.username || "user"}
-                    </p>
-                    <p style={{ color: C.textTertiary, fontSize: 12, marginTop: S.sm, margin: S.sm + "px 0 0 0" }}>
-                        Joined {profile?.createdAt ? formatDate(profile.createdAt) : ""}
-                    </p>
+                {/* HEADER */}
+                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: S.lg, paddingTop: 60, paddingBottom: S.md, borderBottom: "1px solid " + C.border }}>
+                    <button onClick={function () { router.back(); }} style={{ background: "none", border: "none", cursor: "pointer", width: 32, textAlign: "left", padding: 0 }}>
+                        <span style={{ fontSize: 22, color: C.textPrimary }}>←</span>
+                    </button>
+                    <span style={{ fontSize: 16, fontWeight: 700, color: C.textPrimary }}>Your profile</span>
+                    <div style={{ width: 32 }} />
                 </div>
 
-                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: S.sm, paddingLeft: S.lg, paddingRight: S.lg, paddingBottom: S.lg }}>
-                    <StatTile value={profile?.stats?.checkIns || 0} label="Check-ins" />
-                    <StatTile value={profile?.stats?.journalEntries || 0} label="Journal" />
-                    <StatTile value={profile?.stats?.goals || 0} label="Goals" />
-                </div>
+                {/* PROFILE HEADER */}
+                <div style={{ padding: S.xl, textAlign: "center" }}>
+                    <input
+                        type="file"
+                        accept="image/*"
+                        ref={fileInputRef}
+                        style={{ display: "none" }}
+                        onChange={handleAvatarPick}
+                    />
 
-                <div style={{ marginLeft: S.lg, marginRight: S.lg, marginBottom: S.lg, padding: S.lg, borderRadius: R.lg, background: C.surface, display: "flex", alignItems: "center", gap: S.md }}>
-                    <span style={{ fontSize: 32 }}>🔥</span>
-                    <div>
-                        <p style={{ fontSize: 16, fontWeight: 700, color: C.textPrimary, margin: 0 }}>
-                            {streak} day streak
-                        </p>
-                        <p style={{ fontSize: 13, color: C.textSecondary, marginTop: 2, margin: "2px 0 0 0" }}>
-                            Keep showing up for yourself
-                        </p>
-                    </div>
-                </div>
-
-                {/* 🚨 YOUR LINKS SECTION */}
-                <div style={{ paddingLeft: S.lg, paddingRight: S.lg, paddingBottom: S.sm }}>
-                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: S.sm }}>
-                        <h2 style={{ fontSize: 13, fontWeight: 600, color: C.textSecondary, margin: 0 }}>Your Links</h2>
-                        <button
-                            onClick={function () { setShowAddLink(!showAddLink); }}
-                            style={{ background: "none", border: "none", color: C.primary, fontSize: 13, fontWeight: 600, cursor: "pointer" }}
+                    <div style={{ position: "relative", width: 96, margin: "0 auto " + S.lg + "px" }}>
+                        <div
+                            onClick={function () { fileInputRef.current?.click(); }}
+                            style={{
+                                width: 96, height: 96, borderRadius: R.full,
+                                background: "linear-gradient(135deg, #10b981, #14b8a6)",
+                                color: "#fff", display: "flex", alignItems: "center", justifyContent: "center",
+                                fontSize: 38, fontWeight: 700, overflow: "hidden", cursor: "pointer",
+                            }}
                         >
-                            + Add Link
-                        </button>
-                    </div>
-
-                    {/* Add Link Form */}
-                    {showAddLink && (
-                        <div style={{ background: C.surface, padding: S.md, borderRadius: R.lg, marginBottom: S.md, border: "1px solid " + C.border }}>
-                            <input
-                                placeholder="Title (e.g., My Portfolio)"
-                                value={newLinkTitle}
-                                onChange={(e) => setNewLinkTitle(e.target.value)}
-                                style={{ width: "100%", padding: S.sm, borderRadius: R.md, border: "1px solid " + C.border, marginBottom: S.sm, background: C.background, color: C.textPrimary, boxSizing: "border-box", outline: "none" }}
-                            />
-                            <input
-                                placeholder="URL (e.g., mywebsite.com)"
-                                value={newLinkUrl}
-                                onChange={(e) => setNewLinkUrl(e.target.value)}
-                                style={{ width: "100%", padding: S.sm, borderRadius: R.md, border: "1px solid " + C.border, marginBottom: S.sm, background: C.background, color: C.textPrimary, boxSizing: "border-box", outline: "none" }}
-                            />
-                            <div style={{ display: "flex", gap: S.sm, justifyContent: "flex-end" }}>
-                                <button onClick={() => setShowAddLink(false)} style={{ background: "none", border: "none", color: C.textSecondary, cursor: "pointer", fontSize: 13 }}>Cancel</button>
-                                <button onClick={handleAddLink} disabled={savingLink} style={{ background: C.primary, color: "#fff", border: "none", padding: "6px 12px", borderRadius: R.md, fontSize: 13, fontWeight: 600, cursor: savingLink ? "not-allowed" : "pointer" }}>
-                                    {savingLink ? "Saving..." : "Save Link"}
-                                </button>
-                            </div>
+                            {uploadingAvatar ? (
+                                <span style={{ fontSize: 14 }}>...</span>
+                            ) : profile.image ? (
+                                <img
+                                    src={profile.image}
+                                    alt={profile.name || "User"}
+                                    style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }}
+                                />
+                            ) : (
+                                profile?.name?.charAt(0) || "U"
+                            )}
                         </div>
-                    )}
-
-                    {/* 🚨 CLEAN LINKS LIST */}
-                    <div style={{ display: "flex", flexDirection: "column", gap: S.sm, marginBottom: S.lg }}>
-                        {links.map((link) => (
-                            <div key={link.id} style={{ display: "flex", alignItems: "center", background: C.surface, padding: S.md, borderRadius: R.lg, border: "1px solid " + C.border }}>
-
-                                {/* The whole left side is a clickable link */}
-                                <a
-                                    href={link.url}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    style={{ display: "flex", alignItems: "center", flex: 1, textDecoration: "none", minWidth: 0 }}
-                                >
-                                    <span style={{ fontSize: 20, marginRight: S.md }}>{link.icon || "🔗"}</span>
-                                    <p style={{ margin: 0, fontSize: 15, fontWeight: 600, color: C.textPrimary }}>
-                                        {link.title}
-                                    </p>
-                                </a>
-
-                                {/* The delete button stays on the right */}
-                                <button
-                                    onClick={() => handleDeleteLink(link.id)}
-                                    style={{ background: "none", border: "none", color: C.textSecondary, cursor: "pointer", fontSize: 16, padding: S.xs }}
-                                >
-                                    ✕
-                                </button>
-                            </div>
-                        ))}
-                        {links.length === 0 && !showAddLink && (
-                            <p style={{ fontSize: 13, color: C.textTertiary, textAlign: "center", margin: 0 }}>No links added yet. Add your website, socials, or portfolio!</p>
-                        )}
+                        <div
+                            onClick={function () { fileInputRef.current?.click(); }}
+                            style={{
+                                position: "absolute", bottom: 0, right: 0,
+                                width: 30, height: 30, borderRadius: "50%",
+                                background: C.surface, border: "1px solid " + C.border,
+                                display: "flex", alignItems: "center", justifyContent: "center",
+                                cursor: "pointer", fontSize: 14,
+                            }}
+                        >
+                            📷
+                        </div>
                     </div>
-                </div>
 
-                <div style={{ paddingLeft: S.lg, paddingRight: S.lg, paddingBottom: S.sm }}>
-                    <h2 style={{ fontSize: 13, fontWeight: 600, color: C.textSecondary, margin: 0 }}>Your space</h2>
-                </div>
-                <div style={{ marginLeft: S.lg, marginRight: S.lg, marginBottom: S.lg, borderRadius: R.lg, background: C.surface, overflow: "hidden" }}>
-                    <RowLink href="/messages" emoji="💬" title="Messages" sub="Your conversations" />
-                    <RowLink href="/journal" emoji="📝" title="Journal" sub={(profile?.stats?.journalEntries || 0) + " entries"} />
-                    <RowLink href="/goals" emoji="🎯" title="Goals" sub={(profile?.stats?.goals || 0) + " active"} />
-                    <RowLink href="/achievements" emoji="🏆" title="Achievements" sub="See what you've earned" last />
-                </div>
-
-                <div style={{ paddingLeft: S.lg, paddingRight: S.lg, paddingBottom: S.sm }}>
-                    <h2 style={{ fontSize: 13, fontWeight: 600, color: C.textSecondary, margin: 0 }}>Account</h2>
-                </div>
-                <div style={{ marginLeft: S.lg, marginRight: S.lg, marginBottom: S.lg, borderRadius: R.lg, background: C.surface, overflow: "hidden" }}>
-                    <button
-                        onClick={function () { setShowEdit(!showEdit); }}
-                        style={{ width: "100%", display: "flex", alignItems: "center", gap: S.md, padding: S.lg, background: "none", border: "none", borderBottom: "1px solid " + C.border, cursor: "pointer", textAlign: "left" }}
-                    >
-                        <span style={{ fontSize: 20 }}>✏️</span>
-                        <span style={{ flex: 1, fontSize: 15, color: C.textPrimary, fontWeight: 500 }}>Edit Profile</span>
-                        <span style={{ fontSize: 16, color: C.textTertiary }}>›</span>
-                    </button>
-                    <Link
-                        href="/privacy"
-                        style={{ display: "flex", alignItems: "center", gap: S.md, padding: S.lg, borderBottom: "1px solid " + C.border, textDecoration: "none" }}
-                    >
-                        <span style={{ fontSize: 20 }}>🔒</span>
-                        <span style={{ flex: 1, fontSize: 15, color: C.textPrimary, fontWeight: 500 }}>Privacy</span>
-                        <span style={{ fontSize: 16, color: C.textTertiary }}>›</span>
-                    </Link>
-
-                    {/* JSON Download */}
-                    <button
-                        onClick={handleDownloadData}
-                        disabled={downloading}
-                        style={{ width: "100%", display: "flex", alignItems: "center", gap: S.md, padding: S.lg, background: "none", border: "none", borderBottom: "1px solid " + C.border, cursor: downloading ? "not-allowed" : "pointer", textAlign: "left", opacity: downloading ? 0.6 : 1 }}
-                    >
-                        <span style={{ fontSize: 20 }}>📥</span>
-                        <span style={{ flex: 1, fontSize: 15, color: C.textPrimary, fontWeight: 500 }}>
-                            {downloading ? "Preparing Data..." : "Download Data (JSON)"}
-                        </span>
-                        <span style={{ fontSize: 16, color: C.textTertiary }}>›</span>
-                    </button>
-
-                    {/* PDF Download */}
-                    <button
-                        onClick={handleDownloadPdf}
-                        disabled={downloadingPdf}
-                        style={{ width: "100%", display: "flex", alignItems: "center", gap: S.md, padding: S.lg, background: "none", border: "none", borderBottom: "1px solid " + C.border, cursor: downloadingPdf ? "not-allowed" : "pointer", textAlign: "left", opacity: downloadingPdf ? 0.6 : 1 }}
-                    >
-                        <span style={{ fontSize: 20 }}>📄</span>
-                        <span style={{ flex: 1, fontSize: 15, color: C.textPrimary, fontWeight: 500 }}>
-                            {downloadingPdf ? "Generating PDF..." : "Download Report (PDF)"}
-                        </span>
-                        <span style={{ fontSize: 16, color: C.textTertiary }}>›</span>
-                    </button>
+                    <p style={{ fontWeight: 700, fontSize: 20, color: C.textPrimary, margin: 0 }}>{profile.name}</p>
+                    <p style={{ color: C.textSecondary, fontSize: 14, margin: "4px 0 0 0" }}>@{profile.username || "user"}</p>
+                    <p style={{ color: C.textTertiary, fontSize: 12, margin: "8px 0 0 0" }}>{profile.email}</p>
 
                     <button
-                        onClick={handleSignOut}
-                        style={{ width: "100%", display: "flex", alignItems: "center", gap: S.md, padding: S.lg, background: "none", border: "none", cursor: "pointer", textAlign: "left" }}
+                        onClick={function () { setEditing(!editing); }}
+                        style={{
+                            marginTop: S.md,
+                            padding: "8px 16px",
+                            borderRadius: R.full,
+                            border: "1px solid " + C.border,
+                            background: C.surface,
+                            color: C.primary,
+                            fontSize: 13,
+                            fontWeight: 600,
+                            cursor: "pointer",
+                        }}
                     >
-                        <span style={{ fontSize: 20 }}>🚪</span>
-                        <span style={{ flex: 1, fontSize: 15, color: C.danger, fontWeight: 500 }}>Sign Out</span>
+                        {editing ? "Cancel" : "Edit Profile"}
                     </button>
                 </div>
 
-                {showEdit && (
-                    <div style={{ marginLeft: S.lg, marginRight: S.lg, marginBottom: S.xxl, padding: S.lg, borderRadius: R.lg, background: C.surface }}>
-                        <h2 style={{ fontWeight: 600, fontSize: 14, color: C.textPrimary, marginBottom: S.lg, marginTop: 0 }}>Edit Profile</h2>
-
-                        {message && (
-                            <div style={{
-                                background: success ? C.primaryLight : C.dangerLight,
-                                color: success ? C.primary : C.danger,
-                                padding: S.md,
-                                borderRadius: R.md,
-                                fontSize: 14,
-                                marginBottom: S.md,
-                                textAlign: "center",
-                            }}>
-                                {message}
-                            </div>
-                        )}
-
-                        <label style={{ fontSize: 12, color: C.textSecondary, display: "block", marginBottom: S.xs }}>Name</label>
+                {editing && (
+                    <div style={{ margin: S.lg, marginTop: 0, padding: S.lg, borderRadius: R.lg, background: C.surface, border: "1px solid " + C.border }}>
+                        <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: C.textSecondary, marginBottom: 4 }}>Name</label>
                         <input
-                            type="text"
-                            value={name}
-                            onChange={function (e: any) { setName(e.target.value); }}
-                            style={{ width: "100%", padding: S.md, borderRadius: R.md, border: "1px solid " + C.border, fontSize: 14, marginBottom: S.md, background: C.background, color: C.textPrimary, boxSizing: "border-box", outline: "none" }}
+                            value={editName}
+                            onChange={function (e) { setEditName(e.target.value); }}
+                            style={{
+                                width: "100%", padding: S.md, borderRadius: R.md,
+                                border: "1px solid " + C.border, background: C.background,
+                                color: C.textPrimary, fontSize: 14, boxSizing: "border-box",
+                                outline: "none", marginBottom: S.md,
+                            }}
                         />
 
-                        <label style={{ fontSize: 12, color: C.textSecondary, display: "block", marginBottom: S.xs }}>Username</label>
+                        <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: C.textSecondary, marginBottom: 4 }}>Username</label>
                         <input
-                            type="text"
-                            value={username}
-                            onChange={function (e: any) { setUsername(e.target.value); }}
-                            style={{ width: "100%", padding: S.md, borderRadius: R.md, border: "1px solid " + C.border, fontSize: 14, marginBottom: S.lg, background: C.background, color: C.textPrimary, boxSizing: "border-box", outline: "none" }}
+                            value={editUsername}
+                            onChange={function (e) { setEditUsername(e.target.value); }}
+                            style={{
+                                width: "100%", padding: S.md, borderRadius: R.md,
+                                border: "1px solid " + C.border, background: C.background,
+                                color: C.textPrimary, fontSize: 14, boxSizing: "border-box",
+                                outline: "none", marginBottom: S.md,
+                            }}
                         />
 
                         <button
-                            onClick={handleSave}
+                            onClick={handleSaveProfile}
                             disabled={saving}
                             style={{
-                                width: "100%",
-                                padding: S.md,
-                                borderRadius: R.md,
-                                background: C.primary,
-                                color: "#fff",
-                                border: "none",
-                                fontSize: 14,
-                                fontWeight: 600,
-                                cursor: saving ? "not-allowed" : "pointer",
-                                opacity: saving ? 0.5 : 1,
+                                width: "100%", padding: S.md, borderRadius: R.md,
+                                background: C.primary, border: "none", color: "#fff",
+                                fontSize: 15, fontWeight: 600, cursor: saving ? "not-allowed" : "pointer",
+                                opacity: saving ? 0.7 : 1,
                             }}
                         >
                             {saving ? "Saving..." : "Save Changes"}
@@ -455,36 +315,96 @@ export default function ProfilePage() {
                     </div>
                 )}
 
-                {/* DANGER ZONE */}
-                <div style={{ paddingLeft: S.lg, paddingRight: S.lg, paddingBottom: S.sm, marginTop: S.lg }}>
-                    <h2 style={{ fontSize: 13, fontWeight: 600, color: C.danger, margin: 0 }}>Danger Zone</h2>
-                </div>
-                <div style={{ marginLeft: S.lg, marginRight: S.lg, marginBottom: S.xxl, borderRadius: R.lg, background: C.danger + "10", border: "1px solid " + C.danger + "40", padding: S.lg }}>
-                    <p style={{ fontSize: 14, color: C.textPrimary, fontWeight: 600, margin: "0 0 " + S.xs + "px 0" }}>
-                        Delete Account
-                    </p>
-                    <p style={{ fontSize: 13, color: C.textSecondary, margin: "0 0 " + S.md + "px 0" }}>
-                        Once you delete your account, there is no going back. All your posts, messages, and data will be permanently wiped.
-                    </p>
-                    <button
-                        onClick={handleDeleteAccount}
-                        disabled={deleting}
-                        style={{
-                            padding: "10px 16px",
-                            borderRadius: R.md,
-                            background: C.danger,
-                            color: "#fff",
-                            border: "none",
-                            fontSize: 14,
-                            fontWeight: 600,
-                            cursor: deleting ? "not-allowed" : "pointer",
-                            opacity: deleting ? 0.7 : 1,
-                        }}
-                    >
-                        {deleting ? "Deleting..." : "Delete My Account"}
-                    </button>
+                {/* STATS */}
+                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: S.sm, paddingLeft: S.lg, paddingRight: S.lg, paddingBottom: S.lg }}>
+                    <StatTile value={profile.stats?.checkIns || 0} label="Check-ins" />
+                    <StatTile value={profile.stats?.journalEntries || 0} label="Journal" />
+                    <StatTile value={profile.stats?.goals || 0} label="Goals" />
                 </div>
 
+                {/* YOUR LINKS */}
+                <div style={{ paddingLeft: S.lg, paddingRight: S.lg, marginBottom: S.lg }}>
+                    <h2 style={{ fontSize: 13, fontWeight: 600, color: C.textSecondary, marginBottom: S.sm }}>Your Links</h2>
+                    <div style={{ borderRadius: R.lg, background: C.surface, border: "1px solid " + C.border, overflow: "hidden" }}>
+                        {links.map(function (link: any) {
+                            return (
+                                <div key={link.id} style={{ display: "flex", alignItems: "center", gap: S.md, padding: S.md, borderBottom: "1px solid " + C.border }}>
+                                    <span style={{ fontSize: 20 }}>{link.icon || "🔗"}</span>
+                                    <a href={link.url} target="_blank" rel="noopener noreferrer" style={{ flex: 1, textDecoration: "none", minWidth: 0 }}>
+                                        <div style={{ fontSize: 15, fontWeight: 600, color: C.textPrimary }}>{link.title}</div>
+                                        <div style={{ fontSize: 12, color: C.textTertiary, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{link.url}</div>
+                                    </a>
+                                    <button onClick={function () { handleDeleteLink(link.id); }} style={{ background: "none", border: "none", color: C.danger, fontSize: 18, cursor: "pointer", padding: 4 }}>✕</button>
+                                </div>
+                            );
+                        })}
+
+                        <div style={{ padding: S.md }}>
+                            <button
+                                onClick={function () { setShowAddLink(!showAddLink); }}
+                                style={{ background: "none", border: "none", color: C.primary, fontSize: 15, fontWeight: 600, cursor: "pointer", padding: 0 }}
+                            >
+                                {showAddLink ? "Cancel" : "➕ Add Link"}
+                            </button>
+
+                            {showAddLink && (
+                                <div style={{ marginTop: S.md, display: "flex", flexDirection: "column", gap: S.sm }}>
+                                    <input
+                                        placeholder="Title (e.g., My Portfolio)"
+                                        value={newLinkTitle}
+                                        onChange={function (e) { setNewLinkTitle(e.target.value); }}
+                                        style={{ padding: S.md, borderRadius: R.md, border: "1px solid " + C.border, background: C.background, color: C.textPrimary, fontSize: 14, outline: "none" }}
+                                    />
+                                    <input
+                                        placeholder="URL (e.g., mywebsite.com)"
+                                        value={newLinkUrl}
+                                        onChange={function (e) { setNewLinkUrl(e.target.value); }}
+                                        style={{ padding: S.md, borderRadius: R.md, border: "1px solid " + C.border, background: C.background, color: C.textPrimary, fontSize: 14, outline: "none" }}
+                                    />
+                                    <button
+                                        onClick={handleAddLink}
+                                        disabled={savingLink}
+                                        style={{ padding: S.md, borderRadius: R.md, background: C.primary, border: "none", color: "#fff", fontWeight: 600, cursor: "pointer" }}
+                                    >
+                                        {savingLink ? "Saving..." : "Save Link"}
+                                    </button>
+                                </div>
+                            )}
+                        </div>
+                    </div>
+                </div>
+
+                {/* ACCOUNT MENU */}
+                <div style={{ paddingLeft: S.lg, paddingRight: S.lg }}>
+                    <h2 style={{ fontSize: 13, fontWeight: 600, color: C.textSecondary, marginBottom: S.sm }}>Account</h2>
+                    <div style={{ borderRadius: R.lg, background: C.surface, border: "1px solid " + C.border, overflow: "hidden" }}>
+                        <button onClick={function () { router.push("/achievements"); }} style={{ width: "100%", display: "flex", alignItems: "center", gap: S.md, padding: S.md, background: "none", border: "none", borderBottom: "1px solid " + C.border, color: C.textPrimary, fontSize: 15, cursor: "pointer", textAlign: "left" }}>
+                            <span>🏆</span> Achievements
+                        </button>
+                        <button onClick={function () { router.push("/notifications"); }} style={{ width: "100%", display: "flex", alignItems: "center", gap: S.md, padding: S.md, background: "none", border: "none", borderBottom: "1px solid " + C.border, color: C.textPrimary, fontSize: 15, cursor: "pointer", textAlign: "left" }}>
+                            <span>🔔</span> Notifications
+                        </button>
+                        <button onClick={handleDownloadJson} disabled={downloadingJson} style={{ width: "100%", display: "flex", alignItems: "center", gap: S.md, padding: S.md, background: "none", border: "none", borderBottom: "1px solid " + C.border, color: C.textPrimary, fontSize: 15, cursor: "pointer", textAlign: "left" }}>
+                            <span>📥</span> {downloadingJson ? "Preparing..." : "Download Data (JSON)"}
+                        </button>
+                        <button onClick={handleDownloadPdf} disabled={downloadingPdf} style={{ width: "100%", display: "flex", alignItems: "center", gap: S.md, padding: S.md, background: "none", border: "none", borderBottom: "1px solid " + C.border, color: C.textPrimary, fontSize: 15, cursor: "pointer", textAlign: "left" }}>
+                            <span>📄</span> {downloadingPdf ? "Generating..." : "Download Report (PDF)"}
+                        </button>
+                        <button onClick={function () { router.push("/privacy"); }} style={{ width: "100%", display: "flex", alignItems: "center", gap: S.md, padding: S.md, background: "none", border: "none", borderBottom: "1px solid " + C.border, color: C.textPrimary, fontSize: 15, cursor: "pointer", textAlign: "left" }}>
+                            <span>🔒</span> Privacy Policy
+                        </button>
+                        <button onClick={function () { router.push("/settings"); }} style={{ width: "100%", display: "flex", alignItems: "center", gap: S.md, padding: S.md, background: "none", border: "none", color: C.textPrimary, fontSize: 15, cursor: "pointer", textAlign: "left" }}>
+                            <span>⚙️</span> Settings
+                        </button>
+                    </div>
+
+                    <button
+                        onClick={handleSignOut}
+                        style={{ width: "100%", marginTop: S.lg, padding: S.md, borderRadius: R.lg, background: C.surface, border: "1px solid " + C.danger, color: C.danger, fontSize: 15, fontWeight: 600, cursor: "pointer" }}
+                    >
+                        Sign Out
+                    </button>
+                </div>
             </div>
         </main>
     );
@@ -493,33 +413,9 @@ export default function ProfilePage() {
 function StatTile({ value, label }: any) {
     var C = useColors();
     return (
-        <div style={{ padding: S.md, borderRadius: R.lg, background: C.surface, textAlign: "center" }}>
+        <div style={{ padding: S.md, borderRadius: R.lg, background: C.surface, textAlign: "center", border: "1px solid " + C.border }}>
             <div style={{ fontSize: 22, fontWeight: 700, color: C.primary }}>{value}</div>
             <div style={{ fontSize: 12, color: C.textSecondary, marginTop: 2 }}>{label}</div>
         </div>
-    );
-}
-
-function RowLink({ href, emoji, title, sub, last }: any) {
-    var C = useColors();
-    return (
-        <Link
-            href={href}
-            style={{
-                display: "flex",
-                alignItems: "center",
-                gap: S.md,
-                padding: S.lg,
-                borderBottom: last ? "none" : "1px solid " + C.border,
-                textDecoration: "none",
-            }}
-        >
-            <span style={{ fontSize: 20 }}>{emoji}</span>
-            <div style={{ flex: 1 }}>
-                <div style={{ fontSize: 15, color: C.textPrimary, fontWeight: 500 }}>{title}</div>
-                <div style={{ fontSize: 12, color: C.textSecondary, marginTop: 2 }}>{sub}</div>
-            </div>
-            <span style={{ fontSize: 16, color: C.textTertiary }}>›</span>
-        </Link>
     );
 }
