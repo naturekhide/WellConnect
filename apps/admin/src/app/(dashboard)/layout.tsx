@@ -7,7 +7,6 @@ export default async function DashboardLayout({
 }: {
     children: React.ReactNode
 }) {
-    // 👇 1. Fetch the current admin's role from the database
     const cookieStore = await cookies();
     const adminId = cookieStore.get("admin_session")?.value;
     const user = adminId ? await prisma.user.findUnique({ where: { id: adminId }, select: { role: true } }) : null;
@@ -27,7 +26,6 @@ export default async function DashboardLayout({
                         📈 Analytics
                     </Link>
 
-                    {/* 👇 Only show Users if Staff */}
                     {isStaff && (
                         <Link href="/users" className="block px-4 py-3 rounded-lg hover:bg-slate-800 transition-colors">
                             👥 Users
@@ -44,6 +42,11 @@ export default async function DashboardLayout({
 
                     <Link href="/circles" className="block px-4 py-3 rounded-lg hover:bg-slate-800 transition-colors">
                         🟢 Circles
+                    </Link>
+
+                    {/* 👇 NEW: WellConnect Care Resources */}
+                    <Link href="/care" className="block px-4 py-3 rounded-lg hover:bg-slate-800 transition-colors">
+                        🫂 Care Resources
                     </Link>
                 </nav>
                 <div className="p-4 border-t border-slate-800">
