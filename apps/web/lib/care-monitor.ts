@@ -54,7 +54,7 @@ export async function runCareMonitor(
             userId,
             "system_support_urgent",
             "We're here for you 🫂",
-            "If you are in immediate danger or thinking of harming yourself, please open WellConnect Care now for emergency support.",
+            "Open WellConnect Care now for urgent support.",
             "/care?urgent=1"
         );
         return;
@@ -77,9 +77,7 @@ export async function runCareMonitor(
         where: { userId, sentiment: "low", createdAt: { gte: since }, deletedAt: null },
     });
 
-    var lowTotal = lowJournal + lowFeed;
-
-    if (lowTotal >= 3) {
+    if (lowJournal + lowFeed >= 3) {
         var recent = await prisma.supportCheckIn.findFirst({
             where: {
                 userId,
@@ -101,7 +99,7 @@ export async function runCareMonitor(
                 userId,
                 "system_support_pattern",
                 "Checking in on you 💚",
-                "We've noticed a few heavy moments this week. Would you like some extra support?",
+                "Heavy week noticed. Want extra support?",
                 "/care"
             );
         }

@@ -53,7 +53,14 @@ export async function createNotification(
         if (type === "reaction" && !prefs.reactions) return false;
         if (type === "reply" && !prefs.replies) return false;
 
-        var cleanBody = getFriendlyMessageText(body);
+        var isSystemCare =
+            type === "system_support_urgent" ||
+            type === "system_support_pattern" ||
+            type === "system_support_journal" ||
+            type === "system_support_feed" ||
+            type === "system_support_care";
+
+        var cleanBody = isSystemCare ? body : getFriendlyMessageText(body);
 
         await prisma.notification.create({
             data: {

@@ -6,6 +6,7 @@ import { sendPushNotification } from "@/lib/push";
 import { runCareMonitor, isUrgentContent } from "@/lib/care-monitor";
 
 export const dynamic = "force-dynamic";
+export const maxDuration = 10;
 
 function parseImages(imgStr: string | null) {
     if (!imgStr || imgStr === "[]" || imgStr === "") return [];
@@ -188,11 +189,10 @@ export async function POST(request: NextRequest) {
     }
 
     if (content && content.trim().length > 0) {
-        // 👇 Await so the urgent push isn't lost on Vercel cold start
         try {
             await runCareMonitor(userId, content, anonymous ? "feed_anonymous" : "feed");
         } catch (e) {
-            console.error("Care monitor error:", e);
+            console.error("Care monitor failed:", e);
         }
     }
 

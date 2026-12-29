@@ -6,6 +6,7 @@ import { sendPushNotification } from "@/lib/push";
 import { runCareMonitor, isUrgentContent } from "@/lib/care-monitor";
 
 export const dynamic = "force-dynamic";
+export const maxDuration = 10;
 
 export async function GET(request: NextRequest) {
     var userIdOrNull = await getCurrentUserId(request);
@@ -80,11 +81,10 @@ export async function POST(request: NextRequest) {
         }
     }
 
-    // 👇 Await so the urgent push isn't lost on Vercel cold start
     try {
         await runCareMonitor(userId, content, "journal");
     } catch (e) {
-        console.error("Care monitor error:", e);
+        console.error("Care monitor failed:", e);
     }
 
     return NextResponse.json(journal);
