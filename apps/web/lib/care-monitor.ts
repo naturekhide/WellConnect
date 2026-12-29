@@ -1,56 +1,92 @@
 import { prisma } from "./prisma";
 import { sendPushNotification } from "./push";
+import { createNotification } from "./notifications";
 
 const URGENT_KEYWORDS = [
-    "kill myself", "suicide", "end my life", "want to die",
-    "self harm", "hurt myself", "no reason to live",
+    "kill myself",
+    "suicide",
+    "end my life",
+    "want to die",
+    "self harm",
+    "self-harm",
+    "hurt myself",
+    "no reason to live",
+    "don't want to live",
+    "dont want to live",
 ];
 
-export async function runCareMonitor(userId: string, content: string, source: "journal" | "feed" | "feed_anonymous") {
-    var lower = content.toLowerCase();
-    var isUrgent = URGENT_KEYWORDS.some((k) => lower.includes(k));
+function containsUrgent(text: string): boolean {
+    var lower = text.toLowerCase();
+    return URGENT_KEYWORDS.some(function (k) { return lower.includes(k); });
+}
 
-    if (isUrgent) {
-        // Urgent path: no consent needed, immediate supportive push with emergency link
+export async function runCareMonitor(
+    userId: string,
+    content: string,
+    source: "journal" | "feed" | "feed_anonymous"
+) {
+    if (!content || content.trim().length === 0) return;
+
+    // ─── 1. URGENT PATH (no consent required) ───
+    if (containsUrgent(content)) {
         await prisma.supportCheckIn.create({
-            data: { userId, status: "pending", reason: "urgent" },
+            data: {
+                userId,
+                status: "pending",
+                reason: "urgent",
+            },
         });
-        await sendPushNotification(
-            userId,
-            "We're here for you 🫂",
-            "If you are in immediate danger or thinking of harming yourself, please open WellConnect Care now for emergency support.",
-            { link: "/care?urgent=1" }
-        );
+
+        var urgentTitle = "We're here for you 🫂";
+        var urgentBody = "If you are in immediate danger or thinking of harming yourself, please open WellConnect Care now for emergency support.";
+
+        await createNotification(userId, "system_support_urgent", urgentTitle, urgentBody, "/care?urgent=1");
+        await sendPushNotification(userId, urgentTitle, urgentBody, { link: "/care?urgent=1" });
         return;
     }
 
-    // Pattern scan only if consented
+    // ─── 2. PATTERN SCAN (consent required) ───
     var consent = await prisma.careConsent.findUnique({ where: { userId } });
     if (!consent || !consent.allowPatternScan) return;
 
     if (source === "journal" && !consent.allowJournalScan) return;
     if ((source === "feed" || source === "feed_anonymous") && !consent.allowFeedScan) return;
 
-    // Check 7-day low sentiment count
     var since = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
-    var lowCount = await prisma.journalEntry.count({
+
+    var lowJournal = await prisma.journalEntry.count({
         where: { userId, sentiment: "low", createdAt: { gte: since } },
     });
 
-    if (lowCount >= 3) {
-        var recentCheckIn = await prisma.supportCheckIn.findFirst({
-            where: { userId, reason: "pattern_detected", createdAt: { gte: new Date(Date.now() - 24 * 60 * 60 * 1000) } },
-        });
-        if (!recentCheckIn) {
-            await prisma.supportCheckIn.create({
-                data: { userId, status: "pending", reason: "pattern_detected" },
-            });
-            await sendPushNotification(
+    var lowFeed = await prisma.feedPost.count({
+        where: { userId, sentiment: "low", createdAt: { gte: since }, deletedAt: null },
+    });
+
+    var lowTotal = lowJournal + lowFeed;
+
+    if (lowTotal >= 3) {
+        var recent = await prisma.supportCheckIn.findFirst({
+            where: {
                 userId,
-                "Checking in on you 💚",
-                "We've noticed a few heavy moments this week. Would you like some extra support?",
-                { link: "/care" }
-            );
+                reason: "pattern_detected",
+                createdAt: { gte: new Date(Date.now() - 24 * 60 * 60 * 1000) },
+            },
+        });
+
+        if (!recent) {
+            await prisma.supportCheckIn.create({
+                data: {
+                    userId,
+                    status: "pending",
+                    reason: "pattern_detected",
+                },
+            });
+
+            var title = "Checking in on you 💚";
+            var body = "We've noticed a few heavy moments this week. Would you like some extra support?";
+
+            await createNotification(userId, "system_support_pattern", title, body, "/care");
+            await sendPushNotification(userId, title, body, { link: "/care" });
         }
     }
 }

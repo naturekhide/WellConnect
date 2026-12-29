@@ -2,7 +2,7 @@ import React, { useEffect, useState } from "react";
 import {
     View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput, Alert, Linking, ActivityIndicator, Modal,
 } from "react-native";
-import { useRouter } from "expo-router";
+import { useRouter, useLocalSearchParams } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useColors, spacing, radius } from "../src/theme";
@@ -14,6 +14,7 @@ import {
 
 export default function CareScreen() {
     var router = useRouter();
+    var params = useLocalSearchParams();
     var colors = useColors();
     var insets = useSafeAreaInsets();
     var [loading, setLoading] = useState(true);
@@ -32,6 +33,12 @@ export default function CareScreen() {
     var [showSupportSheet, setShowSupportSheet] = useState(false);
 
     useEffect(function () { load(); }, []);
+
+    useEffect(function () {
+        if (params.urgent === "1") {
+            setShowSupportSheet(true);
+        }
+    }, [params.urgent]);
 
     var load = async function () {
         try {
@@ -264,7 +271,6 @@ export default function CareScreen() {
                 </View>
             </ScrollView>
 
-            {/* 🆘 Support Options Sheet */}
             <Modal visible={showSupportSheet} transparent animationType="slide" onRequestClose={function () { setShowSupportSheet(false); }}>
                 <View style={{ flex: 1, justifyContent: "flex-end" }}>
                     <TouchableOpacity activeOpacity={1} onPress={function () { setShowSupportSheet(false); }} style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, backgroundColor: "rgba(0,0,0,0.6)" }} />
@@ -282,7 +288,6 @@ export default function CareScreen() {
                         </Text>
 
                         <ScrollView showsVerticalScrollIndicator={false}>
-                            {/* Trusted contacts first */}
                             {contacts.length > 0 && (
                                 <Text style={{ color: colors.textSecondary, fontSize: 12, fontWeight: "600", marginTop: spacing.sm, marginBottom: spacing.xs }}>
                                     TRUSTED CONTACTS
@@ -305,7 +310,6 @@ export default function CareScreen() {
                                 );
                             })}
 
-                            {/* Crisis / Emergency */}
                             {emergencies.length > 0 && (
                                 <Text style={{ color: colors.textSecondary, fontSize: 12, fontWeight: "600", marginTop: spacing.lg, marginBottom: spacing.xs }}>
                                     CRISIS & EMERGENCY LINES
@@ -328,7 +332,6 @@ export default function CareScreen() {
                                 );
                             })}
 
-                            {/* Professionals */}
                             {professionals.length > 0 && (
                                 <Text style={{ color: colors.textSecondary, fontSize: 12, fontWeight: "600", marginTop: spacing.lg, marginBottom: spacing.xs }}>
                                     PROFESSIONAL SUPPORT

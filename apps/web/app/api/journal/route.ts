@@ -32,7 +32,6 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({ error: "Content required" }, { status: 400 });
     }
 
-    // ─── 1. RUN AI SENTIMENT + EMOTION ANALYSIS ───
     var ai = await classifySentiment(content);
     var sentimentLabel = ai.sentiment;
 
@@ -41,7 +40,6 @@ export async function POST(request: NextRequest) {
         scores: {},
     }));
 
-    // ─── 2. SAVE ENTRY ───
     var journal = await prisma.journalEntry.create({
         data: {
             content: content.trim(),
@@ -51,7 +49,7 @@ export async function POST(request: NextRequest) {
         },
     });
 
-    // ─── 3. GENTLE CHECK-IN (existing) ───
+    // Existing gentle check-in for low sentiment (max 2/24h)
     if (sentimentLabel === "low") {
         var since = new Date(Date.now() - 24 * 60 * 60 * 1000);
 
@@ -81,7 +79,7 @@ export async function POST(request: NextRequest) {
         }
     }
 
-    // ─── 4. WELLCONNECT CARE MONITOR (urgent bypass + consented pattern scan) ───
+    // WellConnect Care monitor (urgent bypass + consented pattern scan)
     runCareMonitor(userId, content, "journal").catch(function () { });
 
     return NextResponse.json(journal);

@@ -185,7 +185,6 @@ export async function POST(request: NextRequest) {
         }
     }
 
-    // ─── WELLCONNECT CARE MONITOR ───
     if (content && content.trim().length > 0) {
         runCareMonitor(userId, content, anonymous ? "feed_anonymous" : "feed").catch(function () { });
     }
