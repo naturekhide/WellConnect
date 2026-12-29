@@ -337,17 +337,55 @@ export async function updateProfile(data: { name?: string; username?: string; im
 
 
 // ━━━━━ WellConnect Care ━━━━━
-export async function getCareConsent() { return apiFetch("/api/care/consent"); }
-export async function updateCareConsent(data: any) { return apiFetch("/api/care/consent", { method: "PUT", body: JSON.stringify(data) }); }
-export async function getTrustedContacts() { return apiFetch("/api/care/contacts"); }
-export async function addTrustedContact(data: any) { return apiFetch("/api/care/contacts", { method: "POST", body: JSON.stringify(data) }); }
-export async function deleteTrustedContact(id: string) { return apiFetch("/api/care/contacts?id=" + id, { method: "DELETE" }); }
+export async function getCareConsent() {
+    return apiFetch("/api/care/consent");
+}
+
+export async function updateCareConsent(data: {
+    allowPatternScan?: boolean;
+    allowJournalScan?: boolean;
+    allowFeedScan?: boolean;
+}) {
+    return apiFetch("/api/care/consent", {
+        method: "PUT",
+        body: JSON.stringify(data),
+    });
+}
+
+export async function getTrustedContacts() {
+    return apiFetch("/api/care/contacts");
+}
+
+export async function addTrustedContact(data: {
+    name: string;
+    phone?: string;
+    email?: string;
+    relation?: string;
+}) {
+    return apiFetch("/api/care/contacts", {
+        method: "POST",
+        body: JSON.stringify(data),
+    });
+}
+
+export async function deleteTrustedContact(id: string) {
+    return apiFetch("/api/care/contacts?id=" + id, { method: "DELETE" });
+}
+
 export async function getCareResources(type?: string) {
     return apiFetch("/api/care/resources" + (type ? "?type=" + type : ""));
 }
+
 export async function requestSupportCheckIn(reason?: string) {
-    return apiFetch("/api/care/checkin", { method: "POST", body: JSON.stringify({ reason: reason || "self_requested" }) });
+    return apiFetch("/api/care/checkin", {
+        method: "POST",
+        body: JSON.stringify({ reason: reason || "self_requested" }),
+    });
 }
+
 export async function updateSupportCheckIn(id: string, status: string) {
-    return apiFetch("/api/care/checkin", { method: "PATCH", body: JSON.stringify({ id, status }) });
+    return apiFetch("/api/care/checkin", {
+        method: "PATCH",
+        body: JSON.stringify({ id, status }),
+    });
 }

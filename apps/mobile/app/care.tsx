@@ -15,7 +15,11 @@ export default function CareScreen() {
     var router = useRouter();
     var colors = useColors();
     var [loading, setLoading] = useState(true);
-    var [consent, setConsent] = useState<any>({ allowPatternScan: false, allowJournalScan: false, allowFeedScan: false });
+    var [consent, setConsent] = useState<any>({
+        allowPatternScan: false,
+        allowJournalScan: false,
+        allowFeedScan: false,
+    });
     var [contacts, setContacts] = useState<any[]>([]);
     var [resources, setResources] = useState<any[]>([]);
     var [showAdd, setShowAdd] = useState(false);
@@ -29,24 +33,40 @@ export default function CareScreen() {
     var load = async function () {
         try {
             var [c, con, res] = await Promise.all([
-                getCareConsent().catch(() => null),
-                getTrustedContacts().catch(() => ({ contacts: [] })),
-                getCareResources().catch(() => ({ resources: [] })),
+                getCareConsent().catch(function (e) { console.log("consent load error", e); return null; }),
+                getTrustedContacts().catch(function (e) { console.log("contacts load error", e); return { contacts: [] }; }),
+                getCareResources().catch(function (e) { console.log("resources load error", e); return { resources: [] }; }),
             ]);
-            if (c) setConsent(c);
-            setContacts(con.contacts || []);
-            setResources(res.resources || []);
-        } catch (e) { }
+            if (c && typeof c === "object") {
+                setConsent({
+                    allowPatternScan: !!c.allowPatternScan,
+                    allowJournalScan: !!c.allowJournalScan,
+                    allowFeedScan: !!c.allowFeedScan,
+                });
+            }
+            setContacts(con?.contacts || []);
+            setResources(res?.resources || []);
+        } catch (e) { console.log("care load error", e); }
         setLoading(false);
     };
 
     var toggleConsent = async function (key: string) {
+        var prev = consent;
         var updated = { ...consent, [key]: !consent[key] };
         setConsent(updated);
         try {
-            await updateCareConsent(updated);
-        } catch (e) {
-            setConsent(consent);
+            var res = await updateCareConsent(updated);
+            if (res) {
+                setConsent({
+                    allowPatternScan: !!res.allowPatternScan,
+                    allowJournalScan: !!res.allowJournalScan,
+                    allowFeedScan: !!res.allowFeedScan,
+                });
+            }
+        } catch (e: any) {
+            console.log("toggleConsent failed:", e);
+            Alert.alert("Could not save setting", e?.message || "Please try again.");
+            setConsent(prev);
         }
     };
 
@@ -63,7 +83,7 @@ export default function CareScreen() {
             setNewName(""); setNewPhone(""); setNewRelation("");
             setShowAdd(false);
         } catch (e: any) {
-            Alert.alert("Error", e.message || "Failed to add contact");
+            Alert.alert("Error", e?.message || "Failed to add contact");
         }
         setSaving(false);
     };
@@ -75,7 +95,7 @@ export default function CareScreen() {
                 text: "Remove", style: "destructive", onPress: async function () {
                     try {
                         await deleteTrustedContact(id);
-                        setContacts(contacts.filter((c) => c.id !== id));
+                        setContacts(contacts.filter(function (c) { return c.id !== id; }));
                     } catch (e) { }
                 }
             }
@@ -86,7 +106,7 @@ export default function CareScreen() {
         try {
             await requestSupportCheckIn("self_requested");
         } catch (e) { }
-        var emergency = resources.find((r) => r.type === "emergency");
+        var emergency = resources.find(function (r) { return r.type === "emergency"; });
         if (emergency?.phone) {
             Linking.openURL("tel:" + emergency.phone);
         } else {
@@ -102,8 +122,8 @@ export default function CareScreen() {
         );
     }
 
-    var professionals = resources.filter((r) => r.type === "professional");
-    var emergencies = resources.filter((r) => r.type === "emergency");
+    var professionals = resources.filter(function (r) { return r.type === "professional"; });
+    var emergencies = resources.filter(function (r) { return r.type === "emergency"; });
 
     return (
         <ScrollView style={{ flex: 1, backgroundColor: colors.background }} contentContainerStyle={{ padding: spacing.lg, paddingBottom: 100 }}>
@@ -140,14 +160,20 @@ export default function CareScreen() {
                     { key: "allowJournalScan", label: "Allow journal analysis" },
                     { key: "allowFeedScan", label: "Allow feed post analysis" },
                 ].map(function (item) {
+                    var checked = !!consent[item.key];
                     return (
                         <TouchableOpacity
                             key={item.key}
+                            activeOpacity={0.7}
                             onPress={function () { toggleConsent(item.key); }}
                             style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingVertical: spacing.sm, borderTopWidth: 1, borderTopColor: colors.borderLight }}
                         >
                             <Text style={{ color: colors.textPrimary, fontSize: 14 }}>{item.label}</Text>
-                            <Ionicons name={consent[item.key] ? "checkbox" : "square-outline"} size={22} color={consent[item.key] ? colors.primary : colors.textTertiary} />
+                            <Ionicons
+                                name={checked ? "checkbox" : "square-outline"}
+                                size={24}
+                                color={checked ? colors.primary : colors.textTertiary}
+                            />
                         </TouchableOpacity>
                     );
                 })}
