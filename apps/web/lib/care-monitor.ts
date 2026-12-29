@@ -20,6 +20,10 @@ function containsUrgent(text: string): boolean {
     return URGENT_KEYWORDS.some(function (k) { return lower.includes(k); });
 }
 
+export function isUrgentContent(text: string): boolean {
+    return containsUrgent(text);
+}
+
 export async function runCareMonitor(
     userId: string,
     content: string,
@@ -29,6 +33,16 @@ export async function runCareMonitor(
 
     // ─── 1. URGENT PATH (no consent required) ───
     if (containsUrgent(content)) {
+        var recentUrgent = await prisma.supportCheckIn.findFirst({
+            where: {
+                userId,
+                reason: "urgent",
+                createdAt: { gte: new Date(Date.now() - 10 * 60 * 1000) },
+            },
+        });
+
+        if (recentUrgent) return;
+
         await prisma.supportCheckIn.create({
             data: {
                 userId,

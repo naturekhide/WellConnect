@@ -3,7 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { getCurrentUserId } from "@/lib/get-user";
 import { classifySentiment } from "@/lib/ai";
 import { sendPushNotification } from "@/lib/push";
-import { runCareMonitor } from "@/lib/care-monitor";
+import { runCareMonitor, isUrgentContent } from "@/lib/care-monitor";
 
 export const dynamic = "force-dynamic";
 
@@ -156,7 +156,9 @@ export async function POST(request: NextRequest) {
         },
     });
 
-    if (sentimentLabel === "low") {
+    var urgent = content ? isUrgentContent(content) : false;
+
+    if (sentimentLabel === "low" && !urgent) {
         var since = new Date(Date.now() - 24 * 60 * 60 * 1000);
 
         var count = await prisma.notification.count({

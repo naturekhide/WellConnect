@@ -3,7 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { getCurrentUserId } from "@/lib/get-user";
 import { classifySentiment, analyzeEmotion } from "@/lib/ai";
 import { sendPushNotification } from "@/lib/push";
-import { runCareMonitor } from "@/lib/care-monitor";
+import { runCareMonitor, isUrgentContent } from "@/lib/care-monitor";
 
 export const dynamic = "force-dynamic";
 
@@ -49,8 +49,10 @@ export async function POST(request: NextRequest) {
         },
     });
 
-    // Existing gentle check-in for low sentiment (max 2/24h)
-    if (sentimentLabel === "low") {
+    var urgent = isUrgentContent(content);
+
+    // Only send gentle check-in if low AND not urgent
+    if (sentimentLabel === "low" && !urgent) {
         var since = new Date(Date.now() - 24 * 60 * 60 * 1000);
 
         var count = await prisma.notification.count({
@@ -79,7 +81,7 @@ export async function POST(request: NextRequest) {
         }
     }
 
-    // WellConnect Care monitor (urgent bypass + consented pattern scan)
+    // Care monitor handles urgent (single push) and consented pattern scan
     runCareMonitor(userId, content, "journal").catch(function () { });
 
     return NextResponse.json(journal);
