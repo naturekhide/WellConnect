@@ -1,5 +1,4 @@
 import { prisma } from "./prisma";
-import { sendPushNotification } from "./push";
 import { createNotification } from "./notifications";
 
 const URGENT_KEYWORDS = [
@@ -31,7 +30,7 @@ export async function runCareMonitor(
 ) {
     if (!content || content.trim().length === 0) return;
 
-    // ─── 1. URGENT PATH (no consent required) ───
+    // ─── 1. URGENT PATH ───
     if (containsUrgent(content)) {
         var recentUrgent = await prisma.supportCheckIn.findFirst({
             where: {
@@ -51,11 +50,13 @@ export async function runCareMonitor(
             },
         });
 
-        var urgentTitle = "We're here for you 🫂";
-        var urgentBody = "If you are in immediate danger or thinking of harming yourself, please open WellConnect Care now for emergency support.";
-
-        await createNotification(userId, "system_support_urgent", urgentTitle, urgentBody, "/care?urgent=1");
-        await sendPushNotification(userId, urgentTitle, urgentBody, { link: "/care?urgent=1" });
+        await createNotification(
+            userId,
+            "system_support_urgent",
+            "We're here for you 🫂",
+            "If you are in immediate danger or thinking of harming yourself, please open WellConnect Care now for emergency support.",
+            "/care?urgent=1"
+        );
         return;
     }
 
@@ -96,11 +97,13 @@ export async function runCareMonitor(
                 },
             });
 
-            var title = "Checking in on you 💚";
-            var body = "We've noticed a few heavy moments this week. Would you like some extra support?";
-
-            await createNotification(userId, "system_support_pattern", title, body, "/care");
-            await sendPushNotification(userId, title, body, { link: "/care" });
+            await createNotification(
+                userId,
+                "system_support_pattern",
+                "Checking in on you 💚",
+                "We've noticed a few heavy moments this week. Would you like some extra support?",
+                "/care"
+            );
         }
     }
 }

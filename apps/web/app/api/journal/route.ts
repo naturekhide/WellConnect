@@ -51,7 +51,6 @@ export async function POST(request: NextRequest) {
 
     var urgent = isUrgentContent(content);
 
-    // Only send gentle check-in if low AND not urgent
     if (sentimentLabel === "low" && !urgent) {
         var since = new Date(Date.now() - 24 * 60 * 60 * 1000);
 
@@ -81,8 +80,12 @@ export async function POST(request: NextRequest) {
         }
     }
 
-    // Care monitor handles urgent (single push) and consented pattern scan
-    runCareMonitor(userId, content, "journal").catch(function () { });
+    // 👇 Await so the urgent push isn't lost on Vercel cold start
+    try {
+        await runCareMonitor(userId, content, "journal");
+    } catch (e) {
+        console.error("Care monitor error:", e);
+    }
 
     return NextResponse.json(journal);
 }
