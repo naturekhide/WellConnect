@@ -156,7 +156,6 @@ export default function ChatScreen() {
 
     var [messages, setMessages] = useState<any[]>([]);
     var messagesRef = useRef<any[]>([]);
-
     var [messagesLoaded, setMessagesLoaded] = useState(false);
     var [text, setText] = useState("");
     var [sending, setSending] = useState(false);
@@ -169,10 +168,8 @@ export default function ChatScreen() {
     var [isEmojiPickerOpen, setIsEmojiPickerOpen] = useState(false);
     var [showAttachmentMenu, setShowAttachmentMenu] = useState(false);
     var [isBlocked, setIsBlocked] = useState(false);
-
     var [otherIsTyping, setOtherIsTyping] = useState(false);
     var typingTimeout = useRef<any>(null);
-
     var scrollRef = useRef<ScrollView>(null);
     var [reportTarget, setReportTarget] = useState<any>(null);
 
@@ -180,9 +177,7 @@ export default function ChatScreen() {
         loadInitial();
 
         var es = new EventSource(`${API_URL}/api/dm/${otherId}/stream`, {
-            headers: {
-                Authorization: "Bearer " + getAuthToken(),
-            },
+            headers: { Authorization: "Bearer " + getAuthToken() },
         } as any);
 
         es.addEventListener("message", (event: any) => {
@@ -195,9 +190,7 @@ export default function ChatScreen() {
                         messagesRef.current = updated;
                         return updated;
                     });
-                } catch (e) {
-                    console.error("Failed to parse SSE data", e);
-                }
+                } catch (e) { console.error("Failed to parse SSE data", e); }
             }
         });
 
@@ -232,10 +225,8 @@ export default function ChatScreen() {
                     return null;
                 }),
             ]);
-
             var profileRes = results[0];
             var msgRes = results[1];
-
             if (profileRes) {
                 setOther(profileRes);
                 setOtherIsOnline(profileRes.isOnline || false);
@@ -243,9 +234,7 @@ export default function ChatScreen() {
             if (msgRes) {
                 setMessages(msgRes.messages || []);
                 messagesRef.current = msgRes.messages || [];
-                if (typeof msgRes.otherIsOnline === "boolean") {
-                    setOtherIsOnline(msgRes.otherIsOnline);
-                }
+                if (typeof msgRes.otherIsOnline === "boolean") setOtherIsOnline(msgRes.otherIsOnline);
             }
         } catch (e) { }
         setMessagesLoaded(true);
@@ -253,15 +242,11 @@ export default function ChatScreen() {
 
     var handleTyping = function () {
         if (typingTimeout.current) return;
-
         fetch(`${API_URL}/api/dm/${otherId}/typing`, {
             method: "POST",
             headers: { Authorization: "Bearer " + getAuthToken() }
         });
-
-        typingTimeout.current = setTimeout(function () {
-            typingTimeout.current = null;
-        }, 2000);
+        typingTimeout.current = setTimeout(function () { typingTimeout.current = null; }, 2000);
     };
 
     var handleSend = async function () {
@@ -287,7 +272,6 @@ export default function ChatScreen() {
                 setEditingMessage(null);
             } else {
                 var sent = await sendDM(otherId, finalContent, replyingTo?.id);
-
                 var optimistic = {
                     id: sent?.id || ("temp-" + Date.now()),
                     content: finalContent,
@@ -302,11 +286,9 @@ export default function ChatScreen() {
                     } : null,
                     reactions: [],
                 };
-
                 var nextMsgs = messagesRef.current.concat([optimistic]);
                 setMessages(nextMsgs);
                 messagesRef.current = nextMsgs;
-
                 setReplyingTo(null);
             }
             setText("");
@@ -346,26 +328,21 @@ export default function ChatScreen() {
             mediaTypes: ImagePicker.MediaTypeOptions.Images,
             quality: 0.8,
         });
-
         if (!result.canceled && result.assets[0].uri) {
             setPendingAttachment({ uri: result.assets[0].uri, type: "image", name: "Photo" });
         }
     };
 
     var handlePickFile = async function () {
-        var result = await DocumentPicker.getDocumentAsync({
-            type: "*/*",
-            copyToCacheDirectory: true
-        });
-
+        var result = await DocumentPicker.getDocumentAsync({ type: "*/*", copyToCacheDirectory: true });
         if (!result.canceled && result.assets[0].uri) {
             setPendingAttachment({ uri: result.assets[0].uri, type: "file", name: result.assets[0].name || "File" });
         }
     };
 
     return (
-        <KeyboardAvoidingView style={[styles.container, { backgroundColor: BG_COLOR }]} behavior={Platform.OS === "ios" ? "padding" : undefined} keyboardVerticalOffset={Platform.OS === "ios" ? 90 : 0}>
-
+        <View style={[styles.container, { backgroundColor: BG_COLOR }]}>
+            {/* 👇 HEADER OUTSIDE KeyboardAvoidingView so it stays visible while typing */}
             <View style={[styles.header, { backgroundColor: BG_COLOR, paddingTop: insets.top + spacing.sm }]}>
                 <TouchableOpacity onPress={function () { router.back(); }} style={{ padding: spacing.sm }}>
                     <Ionicons name="chevron-back" size={28} color="#fff" />
@@ -400,127 +377,128 @@ export default function ChatScreen() {
                 </TouchableOpacity>
             </View>
 
-            <ScrollView ref={scrollRef} contentContainerStyle={styles.messagesContent} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
-                {messagesLoaded && isBlocked && (
-                    <View style={{ padding: spacing.md, backgroundColor: "#ef444420", borderRadius: radius.md, marginBottom: spacing.md, borderWidth: 1, borderColor: "#ef4444" }}>
-                        <Text style={{ color: "#ef4444", fontWeight: "600", textAlign: "center" }}>You cannot interact with this user right now.</Text>
-                    </View>
-                )}
+            <KeyboardAvoidingView
+                style={{ flex: 1 }}
+                behavior={Platform.OS === "ios" ? "padding" : "height"}
+                keyboardVerticalOffset={0}
+            >
+                <ScrollView ref={scrollRef} contentContainerStyle={styles.messagesContent} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+                    {messagesLoaded && isBlocked && (
+                        <View style={{ padding: spacing.md, backgroundColor: "#ef444420", borderRadius: radius.md, marginBottom: spacing.md, borderWidth: 1, borderColor: "#ef4444" }}>
+                            <Text style={{ color: "#ef4444", fontWeight: "600", textAlign: "center" }}>You cannot interact with this user right now.</Text>
+                        </View>
+                    )}
 
-                {!messagesLoaded ? (
-                    <View style={styles.emptyBox}>
-                        <ActivityIndicator size="large" color={MY_BUBBLE} />
-                    </View>
-                ) : messages.length === 0 && !isBlocked ? (
-                    <View style={styles.emptyBox}>
-                        <Text style={{ fontSize: 40, marginBottom: spacing.md }}>💬</Text>
-                        <Text style={{ color: "#64748b" }}>Say hi to start the conversation.</Text>
-                    </View>
-                ) : (
-                    messages.map(function (m: any, index: number) {
-                        var showDate = false;
-                        if (index === 0) showDate = true;
-                        else {
-                            var prevDate = new Date(messages[index - 1].createdAt).toDateString();
-                            var currDate = new Date(m.createdAt).toDateString();
-                            if (prevDate !== currDate) showDate = true;
-                        }
+                    {!messagesLoaded ? (
+                        <View style={styles.emptyBox}>
+                            <ActivityIndicator size="large" color={MY_BUBBLE} />
+                        </View>
+                    ) : messages.length === 0 && !isBlocked ? (
+                        <View style={styles.emptyBox}>
+                            <Text style={{ fontSize: 40, marginBottom: spacing.md }}>💬</Text>
+                            <Text style={{ color: "#64748b" }}>Say hi to start the conversation.</Text>
+                        </View>
+                    ) : (
+                        messages.map(function (m: any, index: number) {
+                            var showDate = false;
+                            if (index === 0) showDate = true;
+                            else {
+                                var prevDate = new Date(messages[index - 1].createdAt).toDateString();
+                                var currDate = new Date(m.createdAt).toDateString();
+                                if (prevDate !== currDate) showDate = true;
+                            }
+                            var showAvatar = false;
+                            if (index === 0) showAvatar = true;
+                            else {
+                                var prev = messages[index - 1];
+                                var timeDiff = new Date(m.createdAt).getTime() - new Date(prev.createdAt).getTime();
+                                if (prev.isMine !== m.isMine || timeDiff > 5 * 60 * 1000) showAvatar = true;
+                            }
+                            return (
+                                <React.Fragment key={m.id}>
+                                    {showDate && (
+                                        <View style={styles.dateSeparator}>
+                                            <Text style={styles.dateText}>{formatDate(m.createdAt)}</Text>
+                                        </View>
+                                    )}
+                                    <SwipeableMessage
+                                        m={m}
+                                        showAvatar={showAvatar}
+                                        onReply={function () { setReplyingTo(m); setEditingMessage(null); setText(""); }}
+                                        onLongPress={function () { setMenuMessage(m); }}
+                                    />
+                                </React.Fragment>
+                            );
+                        })
+                    )}
+                </ScrollView>
 
-                        var showAvatar = false;
-                        if (index === 0) showAvatar = true;
-                        else {
-                            var prev = messages[index - 1];
-                            var timeDiff = new Date(m.createdAt).getTime() - new Date(prev.createdAt).getTime();
-                            if (prev.isMine !== m.isMine || timeDiff > 5 * 60 * 1000) showAvatar = true;
-                        }
-
-                        return (
-                            <React.Fragment key={m.id}>
-                                {showDate && (
-                                    <View style={styles.dateSeparator}>
-                                        <Text style={styles.dateText}>{formatDate(m.createdAt)}</Text>
+                {!isBlocked && (
+                    <View style={[styles.composerWrapper, { paddingBottom: Math.max(insets.bottom, spacing.md) }]}>
+                        {otherIsTyping && (
+                            <View style={{ paddingHorizontal: spacing.md, paddingBottom: 4 }}>
+                                <Text style={{ fontSize: 12, fontStyle: "italic", color: "#94a3b8" }}>
+                                    {other?.name || "Someone"} is typing...
+                                </Text>
+                            </View>
+                        )}
+                        {replyingTo && (
+                            <View style={[styles.replyPreview, { backgroundColor: THEIR_BUBBLE, borderLeftColor: MY_BUBBLE }]}>
+                                <View style={{ flex: 1 }}>
+                                    <Text style={{ fontSize: 12, fontWeight: "600", color: "#34d399" }}>Replying to {replyingTo.isMine ? "yourself" : other?.name}</Text>
+                                    <Text style={{ fontSize: 12, color: "#94a3b8" }} numberOfLines={1}>{replyingTo.content}</Text>
+                                </View>
+                                <TouchableOpacity onPress={function () { setReplyingTo(null); }}><Text style={{ color: "#94a3b8", fontSize: 16 }}>✕</Text></TouchableOpacity>
+                            </View>
+                        )}
+                        {editingMessage && (
+                            <View style={[styles.replyPreview, { backgroundColor: THEIR_BUBBLE, borderLeftColor: MY_BUBBLE }]}>
+                                <View style={{ flex: 1 }}>
+                                    <Text style={{ fontSize: 12, fontWeight: "600", color: "#34d399" }}>Editing message</Text>
+                                </View>
+                                <TouchableOpacity onPress={function () { setEditingMessage(null); setText(""); }}><Text style={{ color: "#94a3b8", fontSize: 16 }}>✕</Text></TouchableOpacity>
+                            </View>
+                        )}
+                        {pendingAttachment && (
+                            <View style={[styles.previewBox, { backgroundColor: THEIR_BUBBLE }]}>
+                                {pendingAttachment.type === "image" ? (
+                                    <Image source={{ uri: pendingAttachment.uri }} style={styles.previewImage} />
+                                ) : (
+                                    <View style={styles.previewFile}>
+                                        <Ionicons name="document-text" size={32} color={MY_BUBBLE} />
+                                        <Text style={{ color: "#e2e8f0", marginLeft: 8, flex: 1 }} numberOfLines={1}>{pendingAttachment.name}</Text>
                                     </View>
                                 )}
-                                <SwipeableMessage
-                                    m={m}
-                                    showAvatar={showAvatar}
-                                    onReply={function () { setReplyingTo(m); setEditingMessage(null); setText(""); }}
-                                    onLongPress={function () { setMenuMessage(m); }}
-                                />
-                            </React.Fragment>
-                        );
-                    })
-                )}
-            </ScrollView>
-
-            {!isBlocked && (
-                <View style={[styles.composerWrapper, { paddingBottom: Math.max(insets.bottom, spacing.md) }]}>
-                    {otherIsTyping && (
-                        <View style={{ paddingHorizontal: spacing.md, paddingBottom: 4 }}>
-                            <Text style={{ fontSize: 12, fontStyle: "italic", color: "#94a3b8" }}>
-                                {other?.name || "Someone"} is typing...
-                            </Text>
-                        </View>
-                    )}
-
-                    {replyingTo && (
-                        <View style={[styles.replyPreview, { backgroundColor: THEIR_BUBBLE, borderLeftColor: MY_BUBBLE }]}>
-                            <View style={{ flex: 1 }}>
-                                <Text style={{ fontSize: 12, fontWeight: "600", color: "#34d399" }}>Replying to {replyingTo.isMine ? "yourself" : other?.name}</Text>
-                                <Text style={{ fontSize: 12, color: "#94a3b8" }} numberOfLines={1}>{replyingTo.content}</Text>
+                                <TouchableOpacity onPress={function () { setPendingAttachment(null); }} style={styles.closePreview}>
+                                    <Ionicons name="close-circle" size={24} color="#ef4444" />
+                                </TouchableOpacity>
                             </View>
-                            <TouchableOpacity onPress={function () { setReplyingTo(null); }}><Text style={{ color: "#94a3b8", fontSize: 16 }}>✕</Text></TouchableOpacity>
-                        </View>
-                    )}
-
-                    {editingMessage && (
-                        <View style={[styles.replyPreview, { backgroundColor: THEIR_BUBBLE, borderLeftColor: MY_BUBBLE }]}>
-                            <View style={{ flex: 1 }}>
-                                <Text style={{ fontSize: 12, fontWeight: "600", color: "#34d399" }}>Editing message</Text>
-                            </View>
-                            <TouchableOpacity onPress={function () { setEditingMessage(null); setText(""); }}><Text style={{ color: "#94a3b8", fontSize: 16 }}>✕</Text></TouchableOpacity>
-                        </View>
-                    )}
-
-                    {pendingAttachment && (
-                        <View style={[styles.previewBox, { backgroundColor: THEIR_BUBBLE }]}>
-                            {pendingAttachment.type === "image" ? (
-                                <Image source={{ uri: pendingAttachment.uri }} style={styles.previewImage} />
-                            ) : (
-                                <View style={styles.previewFile}>
-                                    <Ionicons name="document-text" size={32} color={MY_BUBBLE} />
-                                    <Text style={{ color: "#e2e8f0", marginLeft: 8, flex: 1 }} numberOfLines={1}>{pendingAttachment.name}</Text>
-                                </View>
-                            )}
-                            <TouchableOpacity onPress={function () { setPendingAttachment(null); }} style={styles.closePreview}>
-                                <Ionicons name="close-circle" size={24} color="#ef4444" />
-                            </TouchableOpacity>
-                        </View>
-                    )}
-
-                    <View style={[styles.composerRow, { backgroundColor: THEIR_BUBBLE }]}>
-                        <AttachmentButton onPress={function () { setShowAttachmentMenu(true); }} />
-                        <TouchableOpacity onPress={function () { setIsEmojiPickerOpen(true); }} style={styles.iconBtn}>
-                            <Ionicons name="happy-outline" size={24} color="#94a3b8" />
-                        </TouchableOpacity>
-                        <TextInput
-                            style={styles.input}
-                            value={text}
-                            onChangeText={function (t) { setText(t); handleTyping(); }}
-                            placeholder={editingMessage ? "Edit message..." : "Message..."}
-                            placeholderTextColor="#64748b"
-                            multiline
-                        />
-                        {text.trim().length === 0 && !pendingAttachment && !editingMessage ? (
-                            <VoiceNoteButton userId={otherId} onSent={loadInitial} />
-                        ) : (
-                            <TouchableOpacity onPress={handleSend} disabled={(!text.trim() && !pendingAttachment) || sending} style={[styles.sendBtn, { backgroundColor: (text.trim() || pendingAttachment) ? MY_BUBBLE : "#1e293b" }]}>
-                                <Ionicons name="arrow-up" size={20} color={(text.trim() || pendingAttachment) ? "#fff" : "#64748b"} />
-                            </TouchableOpacity>
                         )}
+
+                        <View style={[styles.composerRow, { backgroundColor: THEIR_BUBBLE }]}>
+                            <AttachmentButton onPress={function () { setShowAttachmentMenu(true); }} />
+                            <TouchableOpacity onPress={function () { setIsEmojiPickerOpen(true); }} style={styles.iconBtn}>
+                                <Ionicons name="happy-outline" size={24} color="#94a3b8" />
+                            </TouchableOpacity>
+                            <TextInput
+                                style={styles.input}
+                                value={text}
+                                onChangeText={function (t) { setText(t); handleTyping(); }}
+                                placeholder={editingMessage ? "Edit message..." : "Message..."}
+                                placeholderTextColor="#64748b"
+                                multiline
+                            />
+                            {text.trim().length === 0 && !pendingAttachment && !editingMessage ? (
+                                <VoiceNoteButton userId={otherId} onSent={loadInitial} />
+                            ) : (
+                                <TouchableOpacity onPress={handleSend} disabled={(!text.trim() && !pendingAttachment) || sending} style={[styles.sendBtn, { backgroundColor: (text.trim() || pendingAttachment) ? MY_BUBBLE : "#1e293b" }]}>
+                                    <Ionicons name="arrow-up" size={20} color={(text.trim() || pendingAttachment) ? "#fff" : "#64748b"} />
+                                </TouchableOpacity>
+                            )}
+                        </View>
                     </View>
-                </View>
-            )}
+                )}
+            </KeyboardAvoidingView>
 
             <Modal visible={showAttachmentMenu} transparent animationType="slide" onRequestClose={function () { setShowAttachmentMenu(false); }}>
                 <TouchableOpacity style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.6)" }} activeOpacity={1} onPress={function () { setShowAttachmentMenu(false); }}>
@@ -628,14 +606,12 @@ export default function ChatScreen() {
                     }
                 }}
             />
-
-        </KeyboardAvoidingView>
+        </View>
     );
 }
 
 var styles = StyleSheet.create({
     container: { flex: 1, backgroundColor: BG_COLOR },
-    center: { flex: 1, justifyContent: "center", alignItems: "center" },
     header: { flexDirection: "row", alignItems: "center", paddingBottom: spacing.md, borderBottomWidth: 1, borderBottomColor: "#1e293b" },
     avatarSmall: { width: 40, height: 40, borderRadius: 20, alignItems: "center", justifyContent: "center", marginRight: 12, overflow: "hidden" },
     avatarSmallText: { color: "#fff", fontSize: 16, fontWeight: "800" },

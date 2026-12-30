@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, useCallback } from "react";
 import {
     View,
     Text,
@@ -7,6 +7,7 @@ import {
     useWindowDimensions,
 } from "react-native";
 import { useRouter } from "expo-router";
+import { useFocusEffect } from "@react-navigation/native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAuthStore } from "../../src/store/authStore";
 import {
@@ -43,7 +44,6 @@ export default function HomeScreen() {
     var veryCompact = windowHeight < 680;
     var horizontalPadding = windowWidth < 380 ? spacing.md : spacing.lg;
 
-    // 1. Tightened global section spacing & card padding
     var sectionGap = veryCompact ? 6 : compact ? 8 : spacing.md;
     var cardPadding = veryCompact ? 6 : compact ? 8 : spacing.md;
 
@@ -62,6 +62,15 @@ export default function HomeScreen() {
         loadAll();
     }, []);
 
+    // 👇 Refresh unread DM count every time Home gains focus (after reading messages)
+    useFocusEffect(
+        useCallback(function () {
+            getDMUnreadCount()
+                .then(function (dm) { setUnreadDMs(dm.count || 0); })
+                .catch(function () { });
+        }, [])
+    );
+
     var loadAll = async function () {
         try {
             var todayRes = await getMoodToday();
@@ -77,7 +86,6 @@ export default function HomeScreen() {
                 setInsight(ins[0]);
             }
 
-            // emotion insight from journal
             try {
                 var token = getAuthToken();
                 var emoRes = await fetch(API_URL + "/api/insights/emotion", {
@@ -161,7 +169,6 @@ export default function HomeScreen() {
                 style={[
                     styles.content,
                     {
-                        // 7. Reduced top padding slightly
                         paddingTop: insets.top + spacing.xs,
                         paddingBottom: Math.max(insets.bottom, spacing.sm),
                         paddingHorizontal: horizontalPadding,
@@ -225,7 +232,6 @@ export default function HomeScreen() {
                                 style={{
                                     backgroundColor: colors.surfaceAlt,
                                     borderRadius: radius.md,
-                                    // 4. Reduced support box padding
                                     padding: veryCompact ? 6 : spacing.sm,
                                     marginTop: veryCompact ? 4 : spacing.sm,
                                 }}
@@ -389,7 +395,7 @@ export default function HomeScreen() {
                     </View>
                 </View>
 
-                {/* INBOX (combined card so both rows fit without scrolling) */}
+                {/* INBOX */}
                 <View style={styles.section}>
                     <Text style={[styles.sectionTitle, { color: colors.textSecondary }]}>Inbox</Text>
 
@@ -403,7 +409,6 @@ export default function HomeScreen() {
                         ]}
                     >
                         <TouchableOpacity
-                            // 6. Reduced inbox row vertical padding
                             style={[styles.inboxRow, { paddingVertical: veryCompact ? 4 : 6 }]}
                             onPress={function () { router.push("/my-circles"); }}
                             activeOpacity={0.7}
@@ -431,7 +436,6 @@ export default function HomeScreen() {
                         </TouchableOpacity>
                     </View>
                 </View>
-
             </View>
         </View>
     );
@@ -452,78 +456,37 @@ var styles = StyleSheet.create({
     greeting: { fontWeight: "800", letterSpacing: -0.6 },
     greetingSub: { fontSize: 14, fontWeight: "400", marginTop: 2 },
     section: { width: "100%" },
-
-    emotionInsightCard: {
-        borderRadius: radius.lg,
-        borderWidth: 1,
-        ...shadow.sm,
-    },
-
-    insightCard: {
-        borderRadius: radius.md,
-        paddingHorizontal: spacing.lg,
-        borderLeftWidth: 4,
-        borderWidth: 1,
-    },
+    emotionInsightCard: { borderRadius: radius.lg, borderWidth: 1, ...shadow.sm },
+    insightCard: { borderRadius: radius.md, paddingHorizontal: spacing.lg, borderLeftWidth: 4, borderWidth: 1 },
     insightTitle: { fontSize: 13, fontWeight: "600" },
-
     moodGrid: { flexDirection: "row", gap: spacing.sm },
     moodCard: { flex: 1, alignItems: "center", justifyContent: "center", borderRadius: radius.lg, borderWidth: 2 },
     moodEmoji: { marginBottom: 2 },
     moodText: { fontSize: 11, fontWeight: "700" },
-
     submittedBox: { paddingVertical: spacing.md, paddingHorizontal: spacing.lg, borderRadius: radius.lg, alignItems: "center" },
     submittedEmoji: { fontSize: 28, marginBottom: 4 },
     submittedText: { fontWeight: "600", fontSize: 15 },
-
-    // 2. Tightened checked-in box
-    checkedBox: {
-        paddingVertical: spacing.sm,
-        paddingHorizontal: spacing.md,
-        borderRadius: radius.lg,
-        alignItems: "center",
-        borderWidth: 1,
-    },
+    checkedBox: { paddingVertical: spacing.sm, paddingHorizontal: spacing.md, borderRadius: radius.lg, alignItems: "center", borderWidth: 1 },
     checkedText: { fontSize: 14, textAlign: "center", fontWeight: "500" },
-
     sectionTitle: { fontSize: 14, fontWeight: "700", marginBottom: 4 },
-
     weekRow: { flexDirection: "row", gap: spacing.sm },
     weekCard: { flex: 1, borderRadius: radius.lg, alignItems: "center", justifyContent: "center", borderWidth: 1, ...shadow.sm },
     weekEmoji: { fontSize: 18, marginBottom: 1 },
     weekNumber: { fontSize: 19, fontWeight: "800" },
     weekLabel: { fontSize: 10, marginTop: 1, fontWeight: "500" },
-
-    // 3. Compact wellbeing card
     wellbeingCard: { borderRadius: radius.lg, borderWidth: 1, gap: 2, ...shadow.sm },
     wellbeingRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
     wellbeingLabel: { fontSize: 13 },
     wellbeingValue: { fontSize: 14, fontWeight: "700" },
     progressBar: { height: 5, borderRadius: 3, overflow: "hidden", marginVertical: 1 },
     progressFill: { height: "100%", borderRadius: 3 },
-
     quickRow: { flexDirection: "row", gap: spacing.md },
     quickCard: { flex: 1, borderRadius: radius.lg, alignItems: "center", justifyContent: "center", borderWidth: 1, ...shadow.sm },
-    // 5. Tightened quick card emoji margin
     quickEmoji: { fontSize: 20, marginBottom: 1 },
     quickTitle: { fontSize: 14, fontWeight: "700" },
-
-    inboxCard: {
-        borderRadius: radius.lg,
-        borderWidth: 1,
-        overflow: "hidden",
-        ...shadow.sm,
-    },
-    inboxRow: {
-        flexDirection: "row",
-        alignItems: "center",
-        gap: spacing.md,
-        paddingHorizontal: spacing.lg,
-    },
-    inboxDivider: {
-        height: StyleSheet.hairlineWidth,
-        marginHorizontal: spacing.lg,
-    },
+    inboxCard: { borderRadius: radius.lg, borderWidth: 1, overflow: "hidden", ...shadow.sm },
+    inboxRow: { flexDirection: "row", alignItems: "center", gap: spacing.md, paddingHorizontal: spacing.lg },
+    inboxDivider: { height: StyleSheet.hairlineWidth, marginHorizontal: spacing.lg },
     inboxEmoji: { fontSize: 20 },
     inboxTitle: { flex: 1, fontSize: 14, fontWeight: "600" },
     badge: { minWidth: 20, height: 20, borderRadius: 10, alignItems: "center", justifyContent: "center", paddingHorizontal: 6 },
