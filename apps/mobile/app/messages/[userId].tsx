@@ -342,7 +342,7 @@ export default function ChatScreen() {
 
     return (
         <View style={[styles.container, { backgroundColor: BG_COLOR }]}>
-            {/* 👇 HEADER OUTSIDE KeyboardAvoidingView so it stays visible while typing */}
+            {/* HEADER — fixed at top, outside KeyboardAvoidingView */}
             <View style={[styles.header, { backgroundColor: BG_COLOR, paddingTop: insets.top + spacing.sm }]}>
                 <TouchableOpacity onPress={function () { router.back(); }} style={{ padding: spacing.sm }}>
                     <Ionicons name="chevron-back" size={28} color="#fff" />
@@ -377,12 +377,20 @@ export default function ChatScreen() {
                 </TouchableOpacity>
             </View>
 
+            {/* Android: native adjustResize handles it → behavior undefined.
+                iOS: padding with offset so header stays visible. */}
             <KeyboardAvoidingView
                 style={{ flex: 1 }}
-                behavior={Platform.OS === "ios" ? "padding" : "height"}
-                keyboardVerticalOffset={0}
+                behavior={Platform.OS === "ios" ? "padding" : undefined}
+                keyboardVerticalOffset={Platform.OS === "ios" ? insets.top + 44 : 0}
             >
-                <ScrollView ref={scrollRef} contentContainerStyle={styles.messagesContent} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+                <ScrollView
+                    ref={scrollRef}
+                    style={{ flex: 1 }}
+                    contentContainerStyle={styles.messagesContent}
+                    keyboardShouldPersistTaps="handled"
+                    showsVerticalScrollIndicator={false}
+                >
                     {messagesLoaded && isBlocked && (
                         <View style={{ padding: spacing.md, backgroundColor: "#ef444420", borderRadius: radius.md, marginBottom: spacing.md, borderWidth: 1, borderColor: "#ef4444" }}>
                             <Text style={{ color: "#ef4444", fontWeight: "600", textAlign: "center" }}>You cannot interact with this user right now.</Text>

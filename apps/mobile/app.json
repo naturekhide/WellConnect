@@ -13,7 +13,7 @@
       "bundleIdentifier": "app.wellconnect"
     },
     "android": {
-      "softwareKeyboardLayoutMode": "pan",
+      "softwareKeyboardLayoutMode": "resize",
       "googleServicesFile": "./google-services.json",
       "adaptiveIcon": {
         "foregroundImage": "./assets/wellconnect.png",
