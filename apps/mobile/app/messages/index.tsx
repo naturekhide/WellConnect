@@ -10,8 +10,7 @@ import {
     RefreshControl,
     Image,
 } from "react-native";
-import { useRouter } from "expo-router";
-import { useFocusEffect } from "@react-navigation/native";
+import { useRouter, useFocusEffect } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { getConversations } from "../../src/api/client";
 import { useColors, spacing, radius } from "../../src/theme";
@@ -46,7 +45,6 @@ export default function MessagesInbox() {
         setRefreshing(false);
     };
 
-    // 👇 Refresh on focus so unread badges clear after returning from a chat
     useFocusEffect(
         useCallback(function () {
             loadConversations();

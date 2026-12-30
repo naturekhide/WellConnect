@@ -6,8 +6,7 @@ import {
     TouchableOpacity,
     useWindowDimensions,
 } from "react-native";
-import { useRouter } from "expo-router";
-import { useFocusEffect } from "@react-navigation/native";
+import { useRouter, useFocusEffect } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAuthStore } from "../../src/store/authStore";
 import {
@@ -62,7 +61,6 @@ export default function HomeScreen() {
         loadAll();
     }, []);
 
-    // 👇 Refresh unread DM count every time Home gains focus (after reading messages)
     useFocusEffect(
         useCallback(function () {
             getDMUnreadCount()
