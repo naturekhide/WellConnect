@@ -3,6 +3,7 @@ import {
     View, Text, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator, Alert, Image,
 } from "react-native";
 import { useRouter, useLocalSearchParams } from "expo-router";
+import { Ionicons } from "@expo/vector-icons";
 import { getUserProfile, toggleFollow, apiFetch } from "../../src/api/client";
 import { useColors, spacing, radius } from "../../src/theme";
 
@@ -11,6 +12,12 @@ const API_URL = process.env.EXPO_PUBLIC_API_URL || "https://well-connect-web.ver
 function getAvatarUrl(image?: string | null) {
     if (!image) return null;
     return image.startsWith("http") ? image : `${API_URL}${image}`;
+}
+
+function getPostImageUrl(image?: string | null) {
+    if (!image) return null;
+    if (image.startsWith("http")) return image;
+    return `${API_URL}${image}`;
 }
 
 export default function UserProfileScreen() {
@@ -87,6 +94,7 @@ export default function UserProfileScreen() {
     }
 
     var avatarUri = getAvatarUrl(profile.image);
+    var posts = profile.posts || [];
 
     return (
         <View style={[styles.container, { backgroundColor: colors.background }]}>
@@ -189,9 +197,34 @@ export default function UserProfileScreen() {
                 </View>
 
                 <Text style={[styles.sectionTitle, { color: colors.textSecondary }]}>Recent moments</Text>
-                <Text style={[styles.emptyText, { color: colors.textTertiary }]}>
-                    Their posts will appear here soon.
-                </Text>
+
+                {posts.length === 0 ? (
+                    <Text style={[styles.emptyText, { color: colors.textTertiary }]}>
+                        Their posts will appear here soon.
+                    </Text>
+                ) : (
+                    <View style={styles.grid}>
+                        {posts.map(function (post: any) {
+                            var firstImage = post.imageUrls && post.imageUrls.length > 0 ? getPostImageUrl(post.imageUrls[0]) : null;
+                            return (
+                                <TouchableOpacity
+                                    key={post.id}
+                                    activeOpacity={0.8}
+                                    onPress={function () { router.push("/feed/" + post.id); }}
+                                    style={[styles.gridItem, { backgroundColor: colors.surface, borderColor: colors.border }]}
+                                >
+                                    {firstImage ? (
+                                        <Image source={{ uri: firstImage }} style={styles.gridImage} resizeMode="cover" />
+                                    ) : (
+                                        <Text numberOfLines={4} style={[styles.gridText, { color: colors.textSecondary }]}>
+                                            {post.content}
+                                        </Text>
+                                    )}
+                                </TouchableOpacity>
+                            );
+                        })}
+                    </View>
+                )}
             </ScrollView>
         </View>
     );
@@ -199,7 +232,7 @@ export default function UserProfileScreen() {
 
 function StatTile({ value, label, colors }: any) {
     return (
-        <View style={[styles.statTile, { backgroundColor: colors.surface }]}>
+        <View style={[styles.statTile, { backgroundColor: colors.surface, borderColor: colors.border }]}>
             <Text style={[styles.statValue, { color: colors.primary }]}>{value}</Text>
             <Text style={[styles.statLabel, { color: colors.textSecondary }]}>{label}</Text>
         </View>
@@ -265,6 +298,7 @@ var styles = StyleSheet.create({
         padding: spacing.md,
         borderRadius: radius.lg,
         alignItems: "center",
+        borderWidth: 1,
     },
     statValue: { fontSize: 22, fontWeight: "700" },
     statLabel: { fontSize: 12, marginTop: 2 },
@@ -279,4 +313,22 @@ var styles = StyleSheet.create({
         textAlign: "center",
         padding: spacing.lg,
     },
+    grid: {
+        flexDirection: "row",
+        flexWrap: "wrap",
+        paddingHorizontal: spacing.lg,
+        gap: spacing.sm,
+    },
+    gridItem: {
+        width: "31.5%",
+        aspectRatio: 1,
+        borderRadius: radius.md,
+        borderWidth: 1,
+        overflow: "hidden",
+        alignItems: "center",
+        justifyContent: "center",
+        padding: 6,
+    },
+    gridImage: { width: "100%", height: "100%" },
+    gridText: { fontSize: 11, textAlign: "center", lineHeight: 15 },
 });

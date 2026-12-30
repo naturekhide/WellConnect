@@ -17,7 +17,7 @@ export async function GET(request: NextRequest, { params }: { params: { id: stri
             id: true,
             name: true,
             username: true,
-            image: true, // 👈 Added
+            image: true,
             createdAt: true,
             lastActiveAt: true,
             links: { orderBy: { createdAt: "asc" } },
@@ -32,7 +32,7 @@ export async function GET(request: NextRequest, { params }: { params: { id: stri
             authorId: targetId,
             deletedAt: null,
             circleId: null,
-            anonymous: false
+            anonymous: false,
         },
         take: 20,
         orderBy: { createdAt: "desc" },
@@ -42,10 +42,15 @@ export async function GET(request: NextRequest, { params }: { params: { id: stri
         },
     });
 
-    var formattedPosts = posts.map((p: any) => {
-        var parsedImages = [];
+    var formattedPosts = posts.map(function (p: any) {
+        var parsedImages: string[] = [];
         if (p.imageUrls) {
-            try { parsedImages = JSON.parse(p.imageUrls); } catch (e) { parsedImages = [p.imageUrls]; }
+            try {
+                var parsed = JSON.parse(p.imageUrls);
+                parsedImages = Array.isArray(parsed) ? parsed : [parsed];
+            } catch (e) {
+                parsedImages = [p.imageUrls];
+            }
         }
         return {
             id: p.id,
@@ -71,7 +76,7 @@ export async function GET(request: NextRequest, { params }: { params: { id: stri
         id: user.id,
         name: user.name,
         username: user.username,
-        image: user.image, // 👈 Added
+        image: user.image,
         createdAt: user.createdAt,
         isOnline: isOnline(user.lastActiveAt),
         links: user.links,
