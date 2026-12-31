@@ -1,54 +1,36 @@
-**/node_modules
-**/.expo
-**/.next
-**/.git
-**/.agents
-**/.claude
-**/.windsurf
-**/skills
-packages/database/.agents
-packages/database/.claude
+# exclude everything outside mobile that isn't needed
+../../apps/web
+../../packages
+../../services
+../../.vercel
+../../.vs
 
-# build outputs
-dist/
-web-build/
-expo-env.d.ts
+# exclude all node_modules in the monorepo
+node_modules
+**/node_modules
+../../**/node_modules
+
+# exclude build caches
+.expo
+dist
+web-build
+.next
 .metro-health-check*
 *.tsbuildinfo
 
-# native build artifacts
-android/.gradle/
-android/build/
-android/app/build/
+# exclude native build artifacts
+android/.gradle
+android/build
+android/app/build
 android/local.properties
-android/app/debug/
-android/app/release/
-ios/Pods/
-ios/build/
-.kotlin/
-
-# packaged binaries
+android/app/debug
+android/app/release
+ios/Pods
+ios/build
 *.apk
 *.aab
-*.orig.*
 
-# debug / logs
-npm-debug.*
-yarn-debug.*
-yarn-error.*
+# exclude tests/scripts
 *.log
-
-# OS / editor
+*.orig.*
 .DS_Store
-Thumbs.db
-.vscode/
-.idea/
-
-# secrets (never upload)
-*.jks
-*.keystore
-*.p8
-*.p12
-*.key
-*.mobileprovision
-*.pem
