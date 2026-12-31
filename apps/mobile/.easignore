@@ -8,3 +8,47 @@
 **/skills
 packages/database/.agents
 packages/database/.claude
+
+# build outputs
+dist/
+web-build/
+expo-env.d.ts
+.metro-health-check*
+*.tsbuildinfo
+
+# native build artifacts
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/app/debug/
+android/app/release/
+ios/Pods/
+ios/build/
+.kotlin/
+
+# packaged binaries
+*.apk
+*.aab
+*.orig.*
+
+# debug / logs
+npm-debug.*
+yarn-debug.*
+yarn-error.*
+*.log
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# secrets (never upload)
+*.jks
+*.keystore
+*.p8
+*.p12
+*.key
+*.mobileprovision
+*.pem
