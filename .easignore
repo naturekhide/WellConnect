@@ -1,9 +1,16 @@
-# Dependencies (all workspaces)
+# Exclude entire non-mobile apps/services — EAS only needs apps/mobile
+apps/web/
+apps/admin/
+services/
+packages/ai/
+packages/database/node_modules/
+
+# Dependencies everywhere
 node_modules/
 **/node_modules/
 .pnpm-store/
 
-# Git directory (EAS still packs this, and it can be huge) [citation:8]
+# Git history (huge)
 .git/
 
 # Build outputs
@@ -12,6 +19,7 @@ node_modules/
 **/.next/
 **/.expo/
 **/.turbo/
+**/*.tsbuildinfo
 
 # Native build artifacts
 **/android/.gradle/
@@ -26,9 +34,8 @@ node_modules/
 **/*.log
 **/.DS_Store
 **/.metro-health-check*
-**/*.tsbuildinfo
 
-# AI / tooling folders (these can be huge if you use worktrees) [citation:10]
+# AI / tooling
 **/.agents/
 **/.claude/
 **/.windsurf/
