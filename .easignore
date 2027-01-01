@@ -5,6 +5,16 @@ services/
 packages/ai/
 packages/database/node_modules/
 
+# AI models (ONNX + related weights) — ~1.1 GB, not needed for mobile
+**/onnx_model/
+**/*.onnx
+**/*.bin
+**/*.pt
+**/*.safetensors
+**/*.h5
+**/*.pkl
+**/*.model
+
 # Dependencies everywhere
 node_modules/
 **/node_modules/
