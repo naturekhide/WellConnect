@@ -1,30 +1,35 @@
+# Dependencies (all workspaces)
 node_modules/
 **/node_modules/
 .pnpm-store/
-**/.pnpm/
-**/.expo/
-**/.next/
+
+# Git directory (EAS still packs this, and it can be huge) [citation:8]
+.git/
+
+# Build outputs
 **/dist/
 **/web-build/
-**/.git/
-**/.agents/
-**/.claude/
-**/.windsurf/
-**/skills/
+**/.next/
+**/.expo/
+**/.turbo/
+
+# Native build artifacts
 **/android/.gradle/
 **/android/build/
 **/android/app/build/
-**/android/local.properties
-**/android/app/debug/
-**/android/app/release/
 **/ios/Pods/
 **/ios/build/
 **/*.apk
 **/*.aab
-**/*.tsbuildinfo
-**/expo-env.d.ts
-**/.metro-health-check*
+
+# Logs / caches
 **/*.log
 **/.DS_Store
-packages/database/.agents
-packages/database/.claude
+**/.metro-health-check*
+**/*.tsbuildinfo
+
+# AI / tooling folders (these can be huge if you use worktrees) [citation:10]
+**/.agents/
+**/.claude/
+**/.windsurf/
+**/skills/
